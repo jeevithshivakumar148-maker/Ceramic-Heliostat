@@ -23,6 +23,7 @@
           <button id="select-p1-btn" class="phase-tab active" type="button">Phase 1</button>
           <button id="select-p2-btn" class="phase-tab" type="button">Phase 2</button>
           <button id="select-p3-btn" class="phase-tab" type="button">Phase 3</button>
+          <button id="select-p4-btn" class="phase-tab" type="button">Phase 4</button>
         </div>
         <div class="stat-chip" title="Sun-Glaze Shards Collected">
           <span class="stat-icon shard-icon" aria-hidden="true">◆</span>
@@ -62,12 +63,13 @@
           <div class="control-item"><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd><span>Move</span></div>
           <div class="control-item"><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd><span>Jump (Hold for higher)</span></div>
           <div class="control-item"><kbd>S</kbd> / <kbd>↓</kbd><span>Drop through shelf</span></div>
-          <div class="control-item"><kbd>E</kbd> / <kbd>Q</kbd><span>Inspect relic / Rotate mirror</span></div>
+          <div class="control-item"><kbd>E</kbd> / <kbd>Q</kbd><span>Inspect / Rotate / Carry Block</span></div>
         </div>
         <div class="overlay-actions">
           <button id="start-btn" class="primary-btn" type="button">Begin Phase 1</button>
           <button id="start-p2-btn" class="secondary-btn" type="button">Phase 2: Sun Mirror</button>
           <button id="start-p3-btn" class="secondary-btn" type="button">Phase 3: First Collector</button>
+          <button id="start-p4-btn" class="secondary-btn" type="button">Phase 4: Polarity Blocks</button>
         </div>
       </div>
 
@@ -111,7 +113,7 @@
     </main>
 
     <footer class="hud-bottom">
-      <span id="status-hint">Controls: A/D or Arrows to move · Space/W/↑ to jump · S/↓ to drop · E to inspect · Q/E to rotate bronze mirrors</span>
+      <span id="status-hint">Controls: A/D or Arrows to move · Space/W/↑ to jump · S/↓ to drop · E to inspect/carry · Q/E to rotate mirrors</span>
       <span id="phase-progress">Progress: <strong id="progress-pct">0%</strong></span>
     </footer>
   </div>

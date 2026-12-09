@@ -7,6 +7,7 @@
       this.muted = false;
       this.stepCooldown = 0;
       this.mirrorCooldown = 0;
+      this.repelCooldown = 0;
     }
 
     ensureContext() {
@@ -55,6 +56,7 @@
     tick(dt) {
       if (this.stepCooldown > 0) this.stepCooldown = Math.max(0, this.stepCooldown - dt);
       if (this.mirrorCooldown > 0) this.mirrorCooldown = Math.max(0, this.mirrorCooldown - dt);
+      if (this.repelCooldown > 0) this.repelCooldown = Math.max(0, this.repelCooldown - dt);
     }
 
     playStep() {
@@ -104,6 +106,17 @@
       chord.forEach((n, idx) => {
         this.playTone({ freq: n, duration: 0.42, type: "triangle", gain: 0.075, delay: idx * 0.08 });
       });
+    }
+
+    playPolarityConnect() {
+      this.playTone({ freq: 349.23, duration: 0.16, type: "sine", gain: 0.07 });
+      this.playTone({ freq: 523.25, duration: 0.22, type: "triangle", gain: 0.075, delay: 0.06 });
+    }
+
+    playPolarityRepel() {
+      if (this.repelCooldown > 0) return;
+      this.repelCooldown = 0.35;
+      this.playTone({ freq: 185, endFreq: 110, duration: 0.12, type: "sawtooth", gain: 0.04 });
     }
 
     playComplete() {
@@ -269,6 +282,10 @@
       skylights: [],
       receptors: [],
       braziers: [],
+      polarityBlocks: [],
+      polarityLinks: [],
+      polarityRepels: [],
+      energyBridges: [],
       collectorActive: false,
       tablets,
       shards,
@@ -522,6 +539,10 @@
       skylights,
       receptors,
       braziers: [],
+      polarityBlocks: [],
+      polarityLinks: [],
+      polarityRepels: [],
+      energyBridges: [],
       collectorActive: false,
       tablets,
       shards,
@@ -816,7 +837,286 @@
     };
   }
 
+  function createPhase4Level() {
+    const gates = [
+      { id: "gate4A", x: 985, y: 372, w: 30, h: 148, open: false, slide: 0 },
+      { id: "gate4B", x: 2635, y: 372, w: 30, h: 148, open: false, slide: 0, requiresGroup: "twinLock" }
+    ];
+
+    const platforms = [
+      // Main workshop floor + chasm floor + right hall
+      { x: 0, y: 520, w: 1185, h: 120, type: "solid", style: "stone" },
+      { x: 1185, y: 576, w: 455, h: 64, type: "solid", style: "claypit" },
+      { x: 1640, y: 520, w: 1260, h: 120, type: "solid", style: "stone" },
+
+      // Walls
+      { x: -40, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+      { x: 2884, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+
+      // Zone 1: Shelves for Blue (-) block & Upper Red (+) socket
+      { x: 525, y: 424, w: 120, h: 18, type: "shelf", style: "wood" },
+      { x: 695, y: 402, w: 92, h: 18, type: "shelf", style: "wood" },
+
+      // Gate 4A lintel + movable gate
+      { x: 970, y: 46, w: 60, h: 326, type: "solid", style: "stone" },
+      { x: 985, y: 372, w: 30, h: 148, type: "solid", style: "gate", gateId: "gate4A" },
+
+      // Zone 2: Chasm central pillar & safe step shelves
+      { x: 1010, y: 382, w: 92, h: 18, type: "shelf", style: "wood" },
+      { x: 1245, y: 484, w: 72, h: 18, type: "shelf", style: "wood" },
+      { x: 1370, y: 460, w: 86, h: 116, type: "solid", style: "pillar" },
+      { x: 1515, y: 484, w: 72, h: 18, type: "shelf", style: "wood" },
+
+      // Zone 3: Twin Polarity Lock shelves & upper terrace
+      { x: 2040, y: 368, w: 130, h: 18, type: "shelf", style: "wood" },
+      { x: 2295, y: 456, w: 95, h: 18, type: "shelf", style: "wood" },
+      { x: 2425, y: 424, w: 145, h: 96, type: "solid", style: "terracotta" },
+
+      // Final Kiln Gate 4B
+      { x: 2620, y: 46, w: 60, h: 326, type: "solid", style: "stone" },
+      { x: 2635, y: 372, w: 30, h: 148, type: "solid", style: "gate", gateId: "gate4B" }
+    ];
+
+    const polarityBlocks = [
+      // Zone 1: Portable Red (+) and Blue (-) blocks + two opposite fixed sockets
+      { id: "p4_r1", x: 350, y: 480, w: 40, h: 40, vx: 0, vy: 0, polarity: "+", portable: true, held: false },
+      { id: "p4_b1", x: 565, y: 384, w: 40, h: 40, vx: 0, vy: 0, polarity: "-", portable: true, held: false },
+      {
+        id: "sockBloom4",
+        x: 720,
+        y: 360,
+        w: 42,
+        h: 42,
+        polarity: "+",
+        portable: false,
+        fixed: true,
+        connected: false,
+        unlocksShardId: "p4_s1",
+        conduitPoints: [
+          [741, 381],
+          [675, 315]
+        ],
+        label: "Positive (+) Bloom Socket"
+      },
+      {
+        id: "sockGate4A",
+        x: 845,
+        y: 478,
+        w: 42,
+        h: 42,
+        polarity: "-",
+        portable: false,
+        fixed: true,
+        connected: false,
+        opensGateId: "gate4A",
+        conduitPoints: [
+          [866, 499],
+          [940, 499],
+          [985, 440]
+        ],
+        label: "Negative (-) Gate Socket"
+      },
+
+      // Zone 2: Chasm Magnetic Energy Bridge nodes
+      {
+        id: "brLeft",
+        x: 1125,
+        y: 478,
+        w: 42,
+        h: 42,
+        polarity: "+",
+        portable: false,
+        fixed: true,
+        bridgeAnchor: true,
+        connected: false,
+        label: "Positive (+) Bridge Pillar"
+      },
+      { id: "p4_b2", x: 1036, y: 342, w: 40, h: 40, vx: 0, vy: 0, polarity: "-", portable: true, held: false },
+      {
+        id: "brRight",
+        x: 1655,
+        y: 478,
+        w: 42,
+        h: 42,
+        polarity: "+",
+        portable: false,
+        fixed: true,
+        bridgeAnchor: true,
+        connected: false,
+        unlocksShardId: "p4_s3",
+        label: "Positive (+) Bridge Pillar"
+      },
+
+      // Zone 3: Twin Polarity Lock blocks & sockets
+      { id: "p4_b3", x: 2020, y: 480, w: 40, h: 40, vx: 0, vy: 0, polarity: "-", portable: true, held: false },
+      { id: "p4_r2", x: 2085, y: 328, w: 40, h: 40, vx: 0, vy: 0, polarity: "+", portable: true, held: false },
+      {
+        id: "sockTwin1",
+        x: 2235,
+        y: 478,
+        w: 42,
+        h: 42,
+        polarity: "+",
+        portable: false,
+        fixed: true,
+        connected: false,
+        groupId: "twinLock",
+        conduitPoints: [
+          [2256, 499],
+          [2380, 499],
+          [2635, 445]
+        ],
+        label: "Positive (+) Lock Socket"
+      },
+      {
+        id: "sockTwin2",
+        x: 2500,
+        y: 382,
+        w: 42,
+        h: 42,
+        polarity: "-",
+        portable: false,
+        fixed: true,
+        connected: false,
+        groupId: "twinLock",
+        conduitPoints: [
+          [2521, 403],
+          [2635, 403]
+        ],
+        label: "Negative (-) Lock Socket"
+      }
+    ];
+
+    const tablets = [
+      {
+        id: "p4_intro",
+        x: 215,
+        y: 520,
+        tag: "Polarity Guide · Discovery",
+        title: "Red Positive (+) & Blue Negative (-)",
+        body: "Walk into lodestone blocks to push them, or press E to lift and carry them. Bring opposite polarities together to form connections!"
+      },
+      {
+        id: "p4_repel",
+        x: 785,
+        y: 520,
+        tag: "Polarity Guide · Attraction & Repulsion",
+        title: "Opposite Polarities Connect",
+        body: "Red (+) connects to Blue (-), while matching charges repel. Pair the Red (+) block with the Blue (-) Gate Socket!"
+      },
+      {
+        id: "p4_bridge",
+        x: 1095,
+        y: 520,
+        tag: "Polarity Guide · Energy Bridges",
+        title: "Spanning the Chasm",
+        body: "Carry the Blue (-) block onto the central pillar between the two Red (+) anchors to weave solid magnetic bridges across the gap."
+      },
+      {
+        id: "p4_twin",
+        x: 1945,
+        y: 520,
+        tag: "Polarity Guide · Twin Circuit",
+        title: "Complete Both Connections",
+        body: "Connect both the lower Red (+) socket and the upper Blue (-) terrace socket to unseal the final Kiln Threshold."
+      }
+    ];
+
+    const shards = [
+      { id: "p4_s1", x: 675, y: 315, collected: false, locked: true },
+      { id: "p4_s2", x: 585, y: 330, collected: false, locked: false },
+      { id: "p4_s3", x: 1413, y: 386, collected: false, locked: true },
+      { id: "p4_s4", x: 2105, y: 274, collected: false, locked: false },
+      { id: "p4_s5", x: 2342, y: 404, collected: false, locked: false }
+    ];
+
+    const relics = [
+      {
+        id: "lodestone",
+        x: 280,
+        y: 520,
+        kind: "blueprint",
+        examined: false,
+        title: "Charged Ceramic Lodestones",
+        body: "Fired with iron-oxide and cobalt-silica glazes, these blocks store opposing solar charges that bridge energy across empty air."
+      },
+      {
+        id: "bridgePlinth",
+        x: 1735,
+        y: 520,
+        kind: "wheel",
+        examined: false,
+        title: "Magnetic Bridge Anchor",
+        body: "Strong enough to hold a potter's weight—an arc between (+) and (-) anchors hardens into a solid luminous walkway."
+      },
+      {
+        id: "twinSeal",
+        x: 2560,
+        y: 520,
+        kind: "amphorae",
+        examined: false,
+        title: "Dual-Polarity Furnace Seal",
+        body: "Ancient kilns balanced both positive and negative currents before opening their inner smelting chambers."
+      }
+    ];
+
+    const pots = [
+      { x: 170, y: 520, variant: 1, broken: false },
+      { x: 460, y: 520, variant: 0, broken: false },
+      { x: 1840, y: 520, variant: 2, broken: false },
+      { x: 2180, y: 520, variant: 1, broken: false }
+    ];
+
+    const sunbeams = [
+      { x: 260, w: 140, skew: 120, alpha: 0.1 },
+      { x: 1340, w: 180, skew: 95, alpha: 0.11 },
+      { x: 2430, w: 155, skew: 110, alpha: 0.1 }
+    ];
+
+    const lanterns = [
+      { x: 380, y: 105, len: 78 },
+      { x: 910, y: 95, len: 82 },
+      { x: 1413, y: 98, len: 74 },
+      { x: 2250, y: 102, len: 80 }
+    ];
+
+    return {
+      phase: 4,
+      title: "Phase 4 — Discover Polarity Blocks",
+      startHeading: "Discover Polarity Blocks",
+      startDesc:
+        "Explore the Lodestone Kiln Wing. Push or carry Red Positive (+) and Blue Negative (-) ceramic blocks to discover how opposite polarities connect and bridge energy.",
+      completeKicker: "Level 1 · Phase 4 Complete",
+      completeHeading: "Polarity Connections Mastered",
+      completeDesc:
+        "You harnessed opposing (+) and (-) ceramic lodestones to weave energy bridges and unseal the deeper kiln!",
+      width: 2900,
+      height: 620,
+      spawn: { x: 88, y: 468 },
+      goal: { x: 2720, y: 372, w: 96, h: 148 },
+      platforms,
+      gates,
+      lifts: [],
+      mirrors: [],
+      skylights: [],
+      receptors: [],
+      braziers: [],
+      polarityBlocks,
+      polarityLinks: [],
+      polarityRepels: [],
+      energyBridges: [],
+      collectorActive: false,
+      tablets,
+      shards,
+      relics,
+      pots,
+      sunbeams,
+      lanterns
+    };
+  }
+
   function createLevel(phase) {
+    if (phase === 4) return createPhase4Level();
     if (phase === 3) return createPhase3Level();
     if (phase === 2) return createPhase2Level();
     return createPhase1Level();
@@ -1088,6 +1388,169 @@
     }
   }
 
+  function updatePolaritySystem(dt, level, player, audio, particles) {
+    if (!level.polarityBlocks || level.polarityBlocks.length === 0) return;
+
+    const blocks = level.polarityBlocks;
+
+    // 1. Update portable block physics & pushing
+    for (const b of blocks) {
+      if (!b.portable) continue;
+
+      if (b.held) {
+        b.x = Math.max(16, Math.min(level.width - b.w - 16, player.cx + player.facing * 20 - b.w * 0.5));
+        b.y = player.y + 6;
+        b.vx = 0;
+        b.vy = 0;
+        continue;
+      }
+
+      // Push horizontally when player walks into block on ground
+      if (
+        player.x < b.x + b.w &&
+        player.x + player.w > b.x &&
+        player.y + player.h > b.y + 8 &&
+        player.y < b.y + b.h - 4
+      ) {
+        if (Math.abs(player.vx) > 20) {
+          const pushDir = player.cx < b.x + b.w * 0.5 ? 1 : -1;
+          if (Math.sign(player.vx) === pushDir) {
+            b.vx = player.vx * 0.85;
+          }
+        }
+      }
+
+      b.vx *= Math.pow(0.002, dt);
+      b.vy = Math.min(720, b.vy + 1300 * dt);
+
+      b.x += b.vx * dt;
+      b.x = Math.max(16, Math.min(level.width - b.w - 16, b.x));
+
+      for (const plat of level.platforms) {
+        if (plat.type !== "solid" || plat.style === "wall") continue;
+        if (!isPlatformActive(plat, level)) continue;
+        if (b.x < plat.x + plat.w && b.x + b.w > plat.x && b.y < plat.y + plat.h && b.y + b.h > plat.y) {
+          if (b.vx > 0) b.x = plat.x - b.w;
+          else if (b.vx < 0) b.x = plat.x + plat.w;
+          b.vx = 0;
+        }
+      }
+
+      const prevBottom = b.y + b.h;
+      b.y += b.vy * dt;
+      for (const plat of level.platforms) {
+        if (!isPlatformActive(plat, level)) continue;
+        if (b.x < plat.x + plat.w && b.x + b.w > plat.x && b.y < plat.y + plat.h && b.y + b.h > plat.y) {
+          if (plat.type === "solid") {
+            if (b.vy > 0) {
+              b.y = plat.y - b.h;
+              b.vy = 0;
+            } else if (b.vy < 0) {
+              b.y = plat.y + plat.h;
+              b.vy = 0;
+            }
+          } else if (plat.type === "shelf" && b.vy >= 0 && prevBottom <= plat.y + 8) {
+            b.y = plat.y - b.h;
+            b.vy = 0;
+          }
+        }
+      }
+    }
+
+    // 2. Evaluate opposite-polarity connections & same-polarity repulsion
+    const prevConnected = new Set(blocks.filter((b) => b.connected).map((b) => b.id));
+    for (const b of blocks) b.connected = false;
+
+    level.polarityLinks = [];
+    level.polarityRepels = [];
+    level.energyBridges = [];
+
+    for (let i = 0; i < blocks.length; i++) {
+      for (let j = i + 1; j < blocks.length; j++) {
+        const a = blocks[i];
+        const b = blocks[j];
+        if (a.fixed && b.fixed) continue;
+        const ax = a.x + a.w * 0.5;
+        const ay = a.y + a.h * 0.5;
+        const bx = b.x + b.w * 0.5;
+        const by = b.y + b.h * 0.5;
+        const dist = Math.hypot(bx - ax, by - ay);
+
+        if (a.polarity !== b.polarity) {
+          const isBridgePair = Boolean(a.bridgeAnchor || b.bridgeAnchor);
+          const maxRange = isBridgePair ? 295 : 145;
+          if (dist <= maxRange && Math.abs(by - ay) < 95) {
+            a.connected = true;
+            b.connected = true;
+            level.polarityLinks.push({ a, b, isBridge: isBridgePair });
+
+            if (isBridgePair) {
+              const leftX = Math.min(ax, bx) + 12;
+              const rightX = Math.max(ax, bx) - 12;
+              const bridgeY = Math.max(a.y, b.y) + 8;
+              if (rightX - leftX > 24) {
+                level.energyBridges.push({
+                  x: leftX,
+                  y: bridgeY,
+                  w: rightX - leftX,
+                  h: 14,
+                  type: "solid",
+                  style: "energyBridge"
+                });
+              }
+            }
+          }
+        } else if (dist <= 92 && !a.held && !b.held && (a.portable || b.portable)) {
+          level.polarityRepels.push({ a, b });
+          const dir = ax < bx ? -1 : 1;
+          if (a.portable) a.vx += dir * 320 * dt;
+          if (b.portable) b.vx -= dir * 320 * dt;
+          audio.playPolarityRepel();
+        }
+      }
+    }
+
+    // 3. Trigger socket rewards & gate states
+    for (const b of blocks) {
+      if (b.connected && !prevConnected.has(b.id)) {
+        audio.playPolarityConnect();
+        particles.emitBurst(b.x + b.w * 0.5, b.y + b.h * 0.5, "#d88bff", 14);
+      }
+
+      if (b.connected && b.unlocksShardId) {
+        const shard = level.shards.find((s) => s.id === b.unlocksShardId);
+        if (shard && shard.locked) {
+          shard.locked = false;
+          particles.emitBurst(shard.x, shard.y, "#6ce5e8", 16);
+        }
+      }
+
+      if (b.connected && b.opensGateId) {
+        const gate = level.gates.find((g) => g.id === b.opensGateId);
+        if (gate && !gate.open) {
+          gate.open = true;
+          audio.playGateOpen();
+          particles.emitDust(gate.x + gate.w * 0.5, gate.y + gate.h, 12, 1.2);
+        }
+      }
+    }
+
+    for (const gate of level.gates) {
+      if (gate.requiresGroup) {
+        const groupNodes = blocks.filter((b) => b.groupId === gate.requiresGroup);
+        const allLit = groupNodes.length > 0 && groupNodes.every((b) => b.connected);
+        if (allLit && !gate.open) {
+          gate.open = true;
+          audio.playGateOpen();
+          particles.emitDust(gate.x + gate.w * 0.5, gate.y + gate.h, 14, 1.2);
+        }
+      }
+      if (gate.open && gate.slide < 1) {
+        gate.slide = Math.min(1, gate.slide + dt * 2.1);
+      }
+    }
+  }
+
   class Player {
     constructor(spawnX, spawnY) {
       this.w = 30;
@@ -1239,7 +1702,11 @@
       this.onShelf = false;
       this.standingLiftId = null;
 
-      for (const plat of level.platforms) {
+      const activeSurfaces = level.energyBridges
+        ? level.platforms.concat(level.energyBridges)
+        : level.platforms;
+
+      for (const plat of activeSurfaces) {
         if (!isPlatformActive(plat, level)) continue;
         if (!this.overlaps(plat)) continue;
 
@@ -1403,7 +1870,7 @@
       this.height = canvas.height;
     }
 
-    render({ level, player, cameraX, time, particles, nearRelic, nearMirror }) {
+    render({ level, player, cameraX, time, particles, nearRelic, nearMirror, nearBlock, heldBlock }) {
       const ctx = this.ctx;
       ctx.clearRect(0, 0, this.width, this.height);
 
@@ -1415,13 +1882,14 @@
       this.drawWorkshopArchitecture(ctx, level);
       this.drawSunbeams(ctx, level.sunbeams, time);
       this.drawBraziers(ctx, level.braziers, level.collectorActive, time);
-      this.drawConduits(ctx, level.receptors, time);
-      this.drawPlatforms(ctx, level.platforms, level.gates, level.lifts);
+      this.drawConduits(ctx, level.receptors, time, level.polarityBlocks);
+      this.drawPlatforms(ctx, level.platforms, level.gates, level.lifts, level.energyBridges, time);
       this.drawLanterns(ctx, level.lanterns, time);
       this.drawTablets(ctx, level.tablets, player, time);
       this.drawPots(ctx, level.pots);
       this.drawReceptors(ctx, level.receptors, time);
       this.drawMirrors(ctx, level.mirrors, nearMirror, time);
+      this.drawPolaritySystem(ctx, level, nearBlock, heldBlock, time);
       this.drawRelics(ctx, level.relics, nearRelic, time);
       this.drawShards(ctx, level.shards, time);
       this.drawKilnGoal(ctx, level.goal, player, time, level);
@@ -1561,7 +2029,7 @@
       }
     }
 
-    drawConduits(ctx, receptors, time) {
+    drawConduits(ctx, receptors, time, polarityBlocks = []) {
       for (const rec of receptors) {
         if (!rec.conduitPoints || rec.conduitPoints.length < 2) continue;
         ctx.save();
@@ -1580,9 +2048,28 @@
         ctx.stroke();
         ctx.restore();
       }
+
+      for (const blk of polarityBlocks) {
+        if (!blk.conduitPoints || blk.conduitPoints.length < 2) continue;
+        ctx.save();
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        const pulse = blk.connected ? 0.8 + 0.2 * Math.sin(time * 6) : 1;
+        ctx.strokeStyle = blk.connected
+          ? `rgba(214, 138, 255, ${pulse.toFixed(3)})`
+          : "rgba(181, 134, 86, 0.32)";
+        ctx.beginPath();
+        ctx.moveTo(blk.conduitPoints[0][0], blk.conduitPoints[0][1]);
+        for (let i = 1; i < blk.conduitPoints.length; i++) {
+          ctx.lineTo(blk.conduitPoints[i][0], blk.conduitPoints[i][1]);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
-    drawPlatforms(ctx, platforms, gates, lifts) {
+    drawPlatforms(ctx, platforms, gates, lifts, energyBridges = [], time = 0) {
       for (const p of platforms) {
         if (p.style === "wall") continue;
 
@@ -1652,6 +2139,156 @@
             ctx.stroke();
           }
         }
+      }
+
+      for (const eb of energyBridges) {
+        const pulse = 0.75 + 0.2 * Math.sin(time * 6);
+        const grad = ctx.createLinearGradient(eb.x, eb.y, eb.x + eb.w, eb.y);
+        grad.addColorStop(0, `rgba(255, 95, 95, ${pulse.toFixed(3)})`);
+        grad.addColorStop(0.5, `rgba(225, 145, 255, ${pulse.toFixed(3)})`);
+        grad.addColorStop(1, `rgba(82, 172, 255, ${pulse.toFixed(3)})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(eb.x, eb.y, eb.w, eb.h);
+
+        ctx.fillStyle = "rgba(255, 245, 255, 0.85)";
+        ctx.fillRect(eb.x, eb.y, eb.w, 3);
+      }
+    }
+
+    drawPolaritySystem(ctx, level, nearBlock, heldBlock, time) {
+      if (!level.polarityBlocks || level.polarityBlocks.length === 0) return;
+
+      for (const link of level.polarityLinks) {
+        const ax = link.a.x + link.a.w * 0.5;
+        const ay = link.a.y + link.a.h * 0.5;
+        const bx = link.b.x + link.b.w * 0.5;
+        const by = link.b.y + link.b.h * 0.5;
+
+        ctx.save();
+        const grad = ctx.createLinearGradient(ax, ay, bx, by);
+        grad.addColorStop(0, link.a.polarity === "+" ? "#ff6b6b" : "#54a0ff");
+        grad.addColorStop(0.5, "#e08aff");
+        grad.addColorStop(1, link.b.polarity === "+" ? "#ff6b6b" : "#54a0ff");
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        const steps = 10;
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const px = ax + (bx - ax) * t;
+          const py = ay + (by - ay) * t + Math.sin(t * Math.PI * 3 + time * 14) * (s === 0 || s === steps ? 0 : 4.5);
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const rep of level.polarityRepels) {
+        const ax = rep.a.x + rep.a.w * 0.5;
+        const ay = rep.a.y + rep.a.h * 0.5;
+        const bx = rep.b.x + rep.b.w * 0.5;
+        const by = rep.b.y + rep.b.h * 0.5;
+        const mx = (ax + bx) * 0.5;
+        const my = Math.min(ay, by) - 26;
+
+        ctx.save();
+        ctx.strokeStyle = "#ff9f43";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "rgba(24, 16, 12, 0.92)";
+        ctx.beginPath();
+        ctx.roundRect(mx - 62, my - 12, 124, 22, 6);
+        ctx.fill();
+        ctx.fillStyle = "#ff9f43";
+        ctx.font = "bold 10.5px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Same Polarity Repels!", mx, my + 2.5);
+        ctx.restore();
+      }
+
+      for (const b of level.polarityBlocks) {
+        const isPos = b.polarity === "+";
+        const cx = b.x + b.w * 0.5;
+        const cy = b.y + b.h * 0.5;
+        const mainColor = isPos ? "#d64545" : "#2f7de1";
+        const brightColor = isPos ? "#ff8a80" : "#80bfff";
+
+        if (b.connected) {
+          const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 38);
+          glow.addColorStop(0, isPos ? "rgba(255, 110, 110, 0.45)" : "rgba(95, 175, 255, 0.45)");
+          glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        if (b.fixed) {
+          ctx.fillStyle = "#4b362b";
+          ctx.beginPath();
+          ctx.roundRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6, 8);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = mainColor;
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y, b.w, b.h, 7);
+        ctx.fill();
+
+        ctx.strokeStyle = b.connected ? "#ffffff" : brightColor;
+        ctx.lineWidth = b.connected ? 2.5 : 2;
+        ctx.stroke();
+
+        ctx.strokeStyle = "#fff8f0";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, cy);
+        ctx.lineTo(cx + 8, cy);
+        if (isPos) {
+          ctx.moveTo(cx, cy - 8);
+          ctx.lineTo(cx, cy + 8);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        if (b.portable && !b.held && nearBlock && nearBlock.id === b.id && !heldBlock) {
+          const py = b.y - 18 + Math.sin(time * 4) * 2.5;
+          ctx.fillStyle = "rgba(24, 16, 12, 0.92)";
+          ctx.strokeStyle = brightColor;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(cx - 46, py - 12, 92, 22, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = brightColor;
+          ctx.font = "bold 11px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`[E] Carry (${b.polarity})`, cx, py + 2.5);
+        }
+      }
+
+      if (heldBlock) {
+        const cx = heldBlock.x + heldBlock.w * 0.5;
+        const py = heldBlock.y - 16;
+        ctx.fillStyle = "rgba(24, 16, 12, 0.88)";
+        ctx.beginPath();
+        ctx.roundRect(cx - 34, py - 10, 68, 19, 5);
+        ctx.fill();
+        ctx.fillStyle = "#f5c26b";
+        ctx.font = "bold 10.5px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("[E] Drop", cx, py + 2.5);
       }
     }
 
@@ -2115,6 +2752,7 @@
   const selectP1Btn = document.getElementById("select-p1-btn");
   const selectP2Btn = document.getElementById("select-p2-btn");
   const selectP3Btn = document.getElementById("select-p3-btn");
+  const selectP4Btn = document.getElementById("select-p4-btn");
 
   const startOverlay = document.getElementById("start-overlay");
   const startHeadingEl = document.getElementById("start-heading");
@@ -2129,6 +2767,7 @@
   const startBtn = document.getElementById("start-btn");
   const startP2Btn = document.getElementById("start-p2-btn");
   const startP3Btn = document.getElementById("start-p3-btn");
+  const startP4Btn = document.getElementById("start-p4-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const pauseResetBtn = document.getElementById("pause-reset-btn");
   const nextPhaseBtn = document.getElementById("next-phase-btn");
@@ -2213,12 +2852,14 @@
     selectP1Btn.classList.toggle("active", currentPhase === 1);
     selectP2Btn.classList.toggle("active", currentPhase === 2);
     selectP3Btn.classList.toggle("active", currentPhase === 3);
+    selectP4Btn.classList.toggle("active", currentPhase === 4);
 
     startHeadingEl.textContent = level.startHeading;
     startDescEl.textContent = level.startDesc;
     startBtn.textContent = `Begin Phase ${currentPhase}`;
     startP2Btn.classList.toggle("hidden", currentPhase === 2);
     startP3Btn.classList.toggle("hidden", currentPhase === 3);
+    startP4Btn.classList.toggle("hidden", currentPhase === 4);
   }
 
   function updateHud() {
@@ -2299,7 +2940,7 @@
     finalRelicsEl.textContent = `${examined} / ${level.relics.length}`;
     finalTimeEl.textContent = formatTime(runElapsed);
 
-    if (currentPhase < 3) {
+    if (currentPhase < 4) {
       nextPhaseBtn.textContent = `Continue to Phase ${currentPhase + 1}`;
       nextPhaseBtn.classList.remove("hidden");
     } else {
@@ -2368,14 +3009,16 @@
   selectP1Btn.addEventListener("click", () => loadPhase(1, true));
   selectP2Btn.addEventListener("click", () => loadPhase(2, true));
   selectP3Btn.addEventListener("click", () => loadPhase(3, true));
+  selectP4Btn.addEventListener("click", () => loadPhase(4, true));
 
   startBtn.addEventListener("click", () => beginGame(currentPhase));
   startP2Btn.addEventListener("click", () => beginGame(2));
   startP3Btn.addEventListener("click", () => beginGame(3));
+  startP4Btn.addEventListener("click", () => beginGame(4));
   resumeBtn.addEventListener("click", togglePause);
   pauseResetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 3) loadPhase(currentPhase + 1, true);
+    if (currentPhase < 4) loadPhase(currentPhase + 1, true);
   });
   replayBtn.addEventListener("click", () => loadPhase(currentPhase, true));
   resetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
@@ -2412,6 +3055,26 @@
     return closest;
   }
 
+  function findNearbyBlock() {
+    if (!level.polarityBlocks) return null;
+    let closest = null;
+    let bestDist = 66;
+    for (const b of level.polarityBlocks) {
+      if (!b.portable || b.held) continue;
+      const d = Math.hypot(player.cx - (b.x + b.w * 0.5), player.cy - (b.y + b.h * 0.5));
+      if (d < bestDist) {
+        bestDist = d;
+        closest = b;
+      }
+    }
+    return closest;
+  }
+
+  function getHeldBlock() {
+    if (!level.polarityBlocks) return null;
+    return level.polarityBlocks.find((b) => b.held) || null;
+  }
+
   function updateSimulation(dt) {
     worldTime += dt;
     audio.tick(dt);
@@ -2421,7 +3084,7 @@
       keys.jumpJustPressed = false;
       keys.downJustPressed = false;
       keys.interactJustPressed = false;
-      return { nearRelic: null, nearMirror: null };
+      return { nearRelic: null, nearMirror: null, nearBlock: null, heldBlock: null };
     }
 
     runElapsed += dt;
@@ -2468,6 +3131,10 @@
       });
     }
 
+    if (level.polarityBlocks && level.polarityBlocks.length > 0) {
+      updatePolaritySystem(dt, level, player, audio, particles);
+    }
+
     for (const shard of level.shards) {
       if (shard.collected || shard.locked) continue;
       if (Math.hypot(player.cx - shard.x, player.cy - shard.y) < 30) {
@@ -2487,13 +3154,31 @@
     }
 
     const nearRelic = findNearbyRelic();
-    if (nearRelic && keys.interactJustPressed) {
-      if (!nearRelic.examined) {
-        nearRelic.examined = true;
-        particles.emitBurst(nearRelic.x, nearRelic.y - 24, "#f5c26b", 14);
+    let heldBlock = getHeldBlock();
+    const nearBlock = findNearbyBlock();
+
+    if (keys.interactJustPressed) {
+      if (heldBlock) {
+        heldBlock.held = false;
+        heldBlock.x = Math.max(
+          16,
+          Math.min(level.width - heldBlock.w - 16, player.cx + player.facing * 24 - heldBlock.w * 0.5)
+        );
+        heldBlock.y = player.y + player.h - heldBlock.h;
+        heldBlock.vx = player.facing * 45;
+        heldBlock.vy = 0;
+        heldBlock = null;
+      } else if (nearRelic) {
+        if (!nearRelic.examined) {
+          nearRelic.examined = true;
+          particles.emitBurst(nearRelic.x, nearRelic.y - 24, "#f5c26b", 14);
+        }
+        audio.playRelic();
+        showLore("Workshop Relic", nearRelic.title, nearRelic.body, 5.5);
+      } else if (nearBlock) {
+        nearBlock.held = true;
+        heldBlock = nearBlock;
       }
-      audio.playRelic();
-      showLore("Workshop Relic", nearRelic.title, nearRelic.body, 5.5);
     }
 
     if (manualLoreTimer > 0) {
@@ -2532,7 +3217,7 @@
     keys.downJustPressed = false;
     keys.interactJustPressed = false;
 
-    return { nearRelic, nearMirror };
+    return { nearRelic, nearMirror, nearBlock, heldBlock };
   }
 
   function frame(timestamp) {
@@ -2540,7 +3225,7 @@
     const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
     lastTimestamp = timestamp;
 
-    const { nearRelic, nearMirror } = updateSimulation(dt);
+    const { nearRelic, nearMirror, nearBlock, heldBlock } = updateSimulation(dt);
     renderer.render({
       level,
       player,
@@ -2548,7 +3233,9 @@
       time: worldTime,
       particles,
       nearRelic,
-      nearMirror
+      nearMirror,
+      nearBlock,
+      heldBlock
     });
 
     requestAnimationFrame(frame);
@@ -2558,6 +3245,7 @@
     createLevel,
     castRayAgainstWorld,
     updateSunOptics,
+    updatePolaritySystem,
     getMirrorGeometry
   };
 
