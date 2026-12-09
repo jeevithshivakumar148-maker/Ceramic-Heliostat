@@ -20,6 +20,10 @@
 
       <div class="hud-stats">
         <a class="nav-link-btn" href="index.html" title="Return to Level 1">← Level 1</a>
+        <div class="phase-switcher" role="group" aria-label="Select Phase">
+          <button id="select-p1-btn" class="phase-tab active" type="button">Phase 1</button>
+          <button id="select-p2-btn" class="phase-tab" type="button">Phase 2</button>
+        </div>
         <div class="stat-chip" title="Sun-Glaze Shards Collected">
           <span class="stat-icon shard-icon" aria-hidden="true">◆</span>
           <span id="shard-count">0 / 5</span>
@@ -49,19 +53,20 @@
 
       <!-- Start Overlay -->
       <div id="start-overlay" class="overlay-card">
-        <div class="overlay-kicker">Ceramic Heliostat · Level 2 · Phase 1</div>
-        <h2>Multiple Mirror Mounts</h2>
-        <p class="overlay-desc">
+        <div class="overlay-kicker">Ceramic Heliostat · Level 2</div>
+        <h2 id="start-heading">Multiple Mirror Mounts</h2>
+        <p id="start-desc" class="overlay-desc">
           Ascend into the upper Mirror Alignment Chambers. Coordinate two adjustable bronze mounts with fixed gilded relay plates to bounce beams of sunlight across multiple reflection points.
         </p>
         <div class="controls-grid">
-          <div class="control-item"><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd><span>Move</span></div>
+          <div class="control-item"><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd><span>Move / Roll Mirror</span></div>
           <div class="control-item"><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd><span>Jump (Hold for higher)</span></div>
           <div class="control-item"><kbd>S</kbd> / <kbd>↓</kbd><span>Drop through shelf</span></div>
           <div class="control-item"><kbd>Q</kbd> / <kbd>E</kbd><span>Rotate mount / Inspect relic</span></div>
         </div>
         <div class="overlay-actions">
-          <button id="start-btn" class="primary-btn" type="button">Enter Chamber 1</button>
+          <button id="start-btn" class="primary-btn" type="button">Begin Phase 1</button>
+          <button id="start-p2-btn" class="secondary-btn" type="button">Phase 2: Second Reflection</button>
         </div>
       </div>
 
@@ -78,9 +83,9 @@
 
       <!-- Phase Complete Overlay -->
       <div id="complete-overlay" class="overlay-card hidden">
-        <div class="overlay-kicker">Level 2 · Phase 1 Complete</div>
-        <h2>Multiple Mounts Aligned</h2>
-        <p class="overlay-desc">
+        <div id="complete-kicker" class="overlay-kicker">Level 2 · Phase 1 Complete</div>
+        <h2 id="complete-heading">Multiple Mounts Aligned</h2>
+        <p id="complete-desc" class="overlay-desc">
           You threaded desert sunlight across both mirror mounts and gilded wall relays to unseal the deeper alignment chambers.
         </p>
         <div class="summary-stats">
@@ -98,7 +103,8 @@
           </div>
         </div>
         <div class="overlay-actions">
-          <button id="replay-btn" class="primary-btn" type="button">Replay Phase 1</button>
+          <button id="next-phase-btn" class="primary-btn" type="button">Continue to Phase 2</button>
+          <button id="replay-btn" class="secondary-btn" type="button">Replay Phase</button>
           <a class="secondary-btn link-btn" href="index.html">Back to Level 1</a>
         </div>
       </div>

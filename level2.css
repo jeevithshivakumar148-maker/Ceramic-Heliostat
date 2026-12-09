@@ -89,6 +89,36 @@ body {
   flex-wrap: wrap;
 }
 
+.phase-switcher {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  gap: 3px;
+}
+
+.phase-tab {
+  border: none;
+  background: transparent;
+  color: var(--stone-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.phase-tab:hover {
+  color: var(--stone-light);
+}
+
+.phase-tab.active {
+  background: rgba(247, 205, 124, 0.22);
+  color: var(--sun-gold);
+}
+
 .nav-link-btn {
   padding: 6px 11px;
   border-radius: 9px;

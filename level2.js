@@ -7,6 +7,7 @@
       this.muted = false;
       this.stepCooldown = 0;
       this.mirrorCooldown = 0;
+      this.rollCooldown = 0;
     }
 
     ensureContext() {
@@ -55,6 +56,13 @@
     tick(dt) {
       if (this.stepCooldown > 0) this.stepCooldown = Math.max(0, this.stepCooldown - dt);
       if (this.mirrorCooldown > 0) this.mirrorCooldown = Math.max(0, this.mirrorCooldown - dt);
+      if (this.rollCooldown > 0) this.rollCooldown = Math.max(0, this.rollCooldown - dt);
+    }
+
+    playMirrorRoll() {
+      if (this.rollCooldown > 0) return;
+      this.rollCooldown = 0.16;
+      this.playTone({ freq: 145, endFreq: 120, duration: 0.045, type: "triangle", gain: 0.028 });
     }
 
     playStep() {
@@ -390,6 +398,13 @@
       level: 2,
       phase: 1,
       title: "Phase 1 — Multiple Mirror Mounts",
+      startHeading: "Multiple Mirror Mounts",
+      startDesc:
+        "Ascend into the upper Mirror Alignment Chambers. Coordinate two adjustable bronze mounts with fixed gilded relay plates to bounce beams of sunlight across multiple reflection points.",
+      completeKicker: "Level 2 · Phase 1 Complete",
+      completeHeading: "Multiple Mounts Aligned",
+      completeDesc:
+        "You threaded desert sunlight across both mirror mounts and gilded wall relays to unseal the deeper alignment chambers.",
       width: 3100,
       height: 620,
       spawn: { x: 90, y: 468 },
@@ -406,6 +421,287 @@
       sunbeams,
       lanterns
     };
+  }
+
+  function createLevel2Phase2() {
+    const gates = [
+      { id: "l2p2_gateA", x: 1410, y: 320, w: 30, h: 200, open: false, slide: 0 },
+      { id: "l2p2_gateB", x: 2795, y: 320, w: 30, h: 148, open: false, slide: 0 }
+    ];
+
+    const platforms = [
+      // Chamber A floor -> Chamber B elevated terrace
+      { x: 0, y: 520, w: 1460, h: 120, type: "solid", style: "stone" },
+      { x: 1460, y: 468, w: 1690, h: 172, type: "solid", style: "stone" },
+
+      // Boundaries
+      { x: -40, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+      { x: 3134, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+
+      // Chamber A stone obstacles: Hanging Stone Baffle #1 & Floor Stone Barrier #2
+      { x: 650, y: 46, w: 66, h: 350, type: "solid", style: "stone" },
+      { x: 1090, y: 382, w: 62, h: 138, type: "solid", style: "stone" },
+
+      // Chamber A shelves for shards & traversal over barrier
+      { x: 185, y: 438, w: 110, h: 18, type: "shelf", style: "wood" },
+      { x: 175, y: 356, w: 115, h: 18, type: "shelf", style: "wood" },
+      { x: 960, y: 428, w: 105, h: 18, type: "shelf", style: "wood" },
+
+      // Gate A lintel & gate
+      { x: 1395, y: 46, w: 60, h: 274, type: "solid", style: "stone" },
+      { x: 1410, y: 320, w: 30, h: 200, type: "solid", style: "gate", gateId: "l2p2_gateA" },
+
+      // Chamber B: Shelves & Upper Balcony for Mount 3 (ends at x=1775 so downward beam clears)
+      { x: 1495, y: 386, w: 105, h: 18, type: "shelf", style: "wood" },
+      { x: 1545, y: 302, w: 100, h: 18, type: "shelf", style: "wood" },
+      { x: 1610, y: 246, w: 165, h: 22, type: "solid", style: "stone" },
+
+      // Chamber B stone obstacles: Central Hanging Pillar #3 & Low Stone Barrier #4
+      { x: 1915, y: 46, w: 62, h: 254, type: "solid", style: "stone" },
+      { x: 2435, y: 365, w: 62, h: 103, type: "solid", style: "stone" },
+      { x: 2335, y: 382, w: 92, h: 18, type: "shelf", style: "wood" },
+      { x: 2525, y: 382, w: 95, h: 18, type: "shelf", style: "wood" },
+
+      // Gate B lintel & gate
+      { x: 2780, y: 46, w: 60, h: 274, type: "solid", style: "stone" },
+      { x: 2795, y: 320, w: 30, h: 148, type: "solid", style: "gate", gateId: "l2p2_gateB" }
+    ];
+
+    const mirrors = [
+      // Chamber A: Two wheeled mirror mounts routing under Baffle #1 and over Barrier #2
+      {
+        id: "p2_m1",
+        x: 280,
+        baseY: 520,
+        pivotY: 484,
+        radius: 34,
+        angle: 0.25,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        movable: true,
+        trackMinX: 245,
+        trackMaxX: 415,
+        label: "Wheeled Mount 1"
+      },
+      {
+        id: "p2_m2",
+        x: 990,
+        baseY: 520,
+        pivotY: 484,
+        radius: 34,
+        angle: 0.35,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        movable: true,
+        trackMinX: 755,
+        trackMaxX: 1035,
+        label: "Wheeled Mount 2"
+      },
+
+      // Chamber B: Upper Mount 3 -> Floor Wheeled Mount 4 around Pillar #3 & Barrier #4
+      {
+        id: "p2_m3",
+        x: 1675,
+        baseY: 246,
+        pivotY: 210,
+        radius: 34,
+        angle: 0.35,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        movable: true,
+        trackMinX: 1645,
+        trackMaxX: 1750,
+        label: "Upper Mount 3"
+      },
+      {
+        id: "p2_m4",
+        x: 2290,
+        baseY: 468,
+        pivotY: 432,
+        radius: 34,
+        angle: 0.35,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        movable: true,
+        trackMinX: 2045,
+        trackMaxX: 2335,
+        label: "Wheeled Mount 4"
+      }
+    ];
+
+    const skylights = [
+      { id: "p2_sky1", originX: 320, originY: 46, dx: 0, dy: 1, beamHalfWidth: 65, segments: [] },
+      { id: "p2_sky2", originX: 1705, originY: 46, dx: 0, dy: 1, beamHalfWidth: 55, segments: [] }
+    ];
+
+    const receptors = [
+      {
+        id: "rec2BloomA",
+        x: 525,
+        y: 425,
+        radius: 22,
+        charge: 0,
+        activated: false,
+        lit: false,
+        unlocksShardId: "l2p2_s1",
+        conduitPoints: [
+          [525, 425],
+          [232, 425],
+          [232, 312]
+        ],
+        label: "Low Sun-Bloom"
+      },
+      {
+        id: "rec2A",
+        x: 1310,
+        y: 265,
+        radius: 25,
+        charge: 0,
+        activated: false,
+        lit: false,
+        opensGateId: "l2p2_gateA",
+        conduitPoints: [
+          [1310, 265],
+          [1370, 265],
+          [1410, 355]
+        ],
+        label: "Chamber A Seal"
+      },
+      {
+        id: "rec2B",
+        x: 2700,
+        y: 260,
+        radius: 26,
+        charge: 0,
+        activated: false,
+        lit: false,
+        opensGateId: "l2p2_gateB",
+        conduitPoints: [
+          [2700, 260],
+          [2755, 260],
+          [2795, 355]
+        ],
+        label: "Chamber B Seal"
+      }
+    ];
+
+    const tablets = [
+      {
+        id: "l2p2_t1",
+        x: 175,
+        y: 520,
+        tag: "Second Reflection · Wheeled Mounts",
+        title: "Roll & Aim Around Stone Baffles",
+        body: "Walk against a wheeled mirror mount to roll it along its brass floor rail. Thread sunlight under the hanging baffle onto Mount 2!"
+      },
+      {
+        id: "l2p2_t2",
+        x: 840,
+        y: 520,
+        tag: "Second Reflection · Clear the Barrier",
+        title: "Positioning Matters",
+        body: "If Mount 2 sits too close to the stone barrier, the beam clips the wall. Roll Mount 2 back along the track, then aim steeply over!"
+      },
+      {
+        id: "l2p2_t3",
+        x: 2095,
+        y: 468,
+        tag: "Second Reflection · High-to-Low Maze",
+        title: "Under Pillar, Over Barrier",
+        body: "Climb to Upper Mount 3 to bounce sunlight under the hanging pillar onto Wheeled Mount 4—then roll Mount 4 to clear the low barrier!"
+      }
+    ];
+
+    const shards = [
+      { id: "l2p2_s1", x: 232, y: 312, collected: false, locked: true },
+      { id: "l2p2_s2", x: 682, y: 468, collected: false, locked: false },
+      { id: "l2p2_s3", x: 1121, y: 334, collected: false, locked: false },
+      { id: "l2p2_s4", x: 1945, y: 392, collected: false, locked: false },
+      { id: "l2p2_s5", x: 2466, y: 316, collected: false, locked: false }
+    ];
+
+    const relics = [
+      {
+        id: "brassTracks",
+        x: 475,
+        y: 520,
+        kind: "blueprint",
+        examined: false,
+        title: "Brass Rail Channels",
+        body: "Grooved floor tracks let mirror tenders slide heavy bronze mounts out from behind stone light-baffles without lifting them."
+      },
+      {
+        id: "baffleNote",
+        x: 1245,
+        y: 520,
+        kind: "wheel",
+        examined: false,
+        title: "Stone Light-Baffles",
+        body: "Built to shield delicate kiln chambers from raw noon glare, forcing apprentices to route beams cleanly around each stone wall."
+      },
+      {
+        id: "doubleAngle",
+        x: 2635,
+        y: 468,
+        kind: "amphorae",
+        examined: false,
+        title: "Dual-Axis Alignment Seal",
+        body: "When both mirror position and tilt align, a second reflection slips cleanly over low walls straight into the chamber seal."
+      }
+    ];
+
+    const pots = [
+      { x: 135, y: 520, variant: 1, broken: false },
+      { x: 590, y: 520, variant: 0, broken: false },
+      { x: 1555, y: 468, variant: 2, broken: false },
+      { x: 2015, y: 468, variant: 0, broken: false },
+      { x: 2865, y: 468, variant: 1, broken: false }
+    ];
+
+    const sunbeams = [
+      { x: 255, w: 130, skew: 0, alpha: 0.12 },
+      { x: 1650, w: 110, skew: 0, alpha: 0.12 },
+      { x: 2625, w: 155, skew: 75, alpha: 0.08 }
+    ];
+
+    const lanterns = [
+      { x: 480, y: 100, len: 78 },
+      { x: 930, y: 95, len: 82 },
+      { x: 2180, y: 100, len: 78 },
+      { x: 2600, y: 95, len: 80 }
+    ];
+
+    return {
+      level: 2,
+      phase: 2,
+      title: "Phase 2 — The Second Reflection",
+      startHeading: "The Second Reflection",
+      startDesc:
+        "Stone baffles block direct sunbeams. Roll wheeled mirror mounts along their brass rails and angle both reflections cleanly around every obstacle.",
+      completeKicker: "Level 2 · Phase 2 Complete",
+      completeHeading: "Obstacles Bypassed",
+      completeDesc:
+        "You positioned and angled both mirrors in sequence to weave sunlight under baffles and over stone barriers!",
+      width: 3150,
+      height: 620,
+      spawn: { x: 90, y: 468 },
+      goal: { x: 2935, y: 320, w: 96, h: 148 },
+      platforms,
+      gates,
+      mirrors,
+      skylights,
+      receptors,
+      tablets,
+      shards,
+      relics,
+      pots,
+      sunbeams,
+      lanterns
+    };
+  }
+
+  function createLevel2(phase) {
+    return phase === 2 ? createLevel2Phase2() : createLevel2Phase1();
   }
 
   function isPlatformActive(plat, level) {
@@ -568,6 +864,17 @@
     for (const sky of level.skylights) {
       sky.segments = [];
       let ox = sky.originX;
+      if (sky.beamHalfWidth && sky.dx === 0 && sky.dy === 1) {
+        const targetMirror = level.mirrors.find(
+          (m) =>
+            !m.fixedMirror &&
+            m.pivotY > sky.originY &&
+            Math.abs(m.x - sky.originX) <= sky.beamHalfWidth
+        );
+        if (targetMirror) {
+          ox = targetMirror.x;
+        }
+      }
       let oy = sky.originY;
       let dx = sky.dx;
       let dy = sky.dy;
@@ -1029,8 +1336,9 @@
       ctx.fillRect(0, 0, level.width, 46);
 
       for (const sky of level.skylights) {
+        const halfW = sky.beamHalfWidth || 24;
         ctx.fillStyle = "#ffe59e";
-        ctx.fillRect(sky.originX - 24, 34, 48, 12);
+        ctx.fillRect(sky.originX - halfW, 34, halfW * 2, 12);
       }
 
       for (let x = 140; x < level.width; x += 280) {
@@ -1293,11 +1601,27 @@
           continue;
         }
 
+        // Brass rail track if mirror is movable
+        if (m.movable) {
+          ctx.fillStyle = "#3a404f";
+          ctx.fillRect(m.trackMinX - 18, m.baseY - 4, m.trackMaxX - m.trackMinX + 36, 4);
+          ctx.fillStyle = "#c79b59";
+          ctx.fillRect(m.trackMinX - 18, m.baseY - 4, m.trackMaxX - m.trackMinX + 36, 1.5);
+        }
+
         // Adjustable bronze mount pedestal
         ctx.fillStyle = "#4d5568";
         ctx.fillRect(m.x - 14, m.pivotY, 28, m.baseY - m.pivotY);
         ctx.fillStyle = "#d49b4b";
         ctx.fillRect(m.x - 20, m.baseY - 7, 40, 7);
+
+        if (m.movable) {
+          ctx.fillStyle = "#8a683a";
+          ctx.beginPath();
+          ctx.arc(m.x - 12, m.baseY - 4, 4, 0, Math.PI * 2);
+          ctx.arc(m.x + 12, m.baseY - 4, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         if (isNear) {
           ctx.save();
@@ -1345,15 +1669,19 @@
           ctx.fillStyle = "rgba(17, 21, 29, 0.94)";
           ctx.strokeStyle = "#ffd875";
           ctx.lineWidth = 1.5;
+          const labelText = m.movable
+            ? `${m.label} · Roll / [Q/E] (${sign})`
+            : `${m.label} · [Q/E] (${sign})`;
+          const boxW = m.movable ? 196 : 148;
           ctx.beginPath();
-          ctx.roundRect(m.x - 74, py - 14, 148, 26, 7);
+          ctx.roundRect(m.x - boxW * 0.5, py - 14, boxW, 26, 7);
           ctx.fill();
           ctx.stroke();
 
           ctx.fillStyle = "#ffd875";
           ctx.font = "bold 11px Inter, sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText(`${m.label} · [Q/E] (${sign})`, m.x, py + 3);
+          ctx.fillText(labelText, m.x, py + 3);
         }
       }
     }
@@ -1631,13 +1959,25 @@
   }
 
   const canvas = document.getElementById("game-canvas");
+  const phaseTitleEl = document.getElementById("phase-title");
+  const selectP1Btn = document.getElementById("select-p1-btn");
+  const selectP2Btn = document.getElementById("select-p2-btn");
+
   const startOverlay = document.getElementById("start-overlay");
+  const startHeadingEl = document.getElementById("start-heading");
+  const startDescEl = document.getElementById("start-desc");
   const pauseOverlay = document.getElementById("pause-overlay");
   const completeOverlay = document.getElementById("complete-overlay");
 
+  const completeKickerEl = document.getElementById("complete-kicker");
+  const completeHeadingEl = document.getElementById("complete-heading");
+  const completeDescEl = document.getElementById("complete-desc");
+
   const startBtn = document.getElementById("start-btn");
+  const startP2Btn = document.getElementById("start-p2-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const pauseResetBtn = document.getElementById("pause-reset-btn");
+  const nextPhaseBtn = document.getElementById("next-phase-btn");
   const replayBtn = document.getElementById("replay-btn");
   const resetBtn = document.getElementById("reset-btn");
   const audioToggleBtn = document.getElementById("audio-toggle");
@@ -1658,7 +1998,8 @@
   const audio = new SoundEngine();
   const renderer = new ObservatoryRenderer(canvas);
 
-  let level = createLevel2Phase1();
+  let currentPhase = 1;
+  let level = createLevel2(currentPhase);
   let player = new Player(level.spawn.x, level.spawn.y);
   let particles = new ParticleSystem();
 
@@ -1713,6 +2054,17 @@
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   }
 
+  function syncPhaseUI() {
+    phaseTitleEl.textContent = level.title;
+    selectP1Btn.classList.toggle("active", currentPhase === 1);
+    selectP2Btn.classList.toggle("active", currentPhase === 2);
+
+    startHeadingEl.textContent = level.startHeading;
+    startDescEl.textContent = level.startDesc;
+    startBtn.textContent = `Begin Phase ${currentPhase}`;
+    startP2Btn.classList.toggle("hidden", currentPhase === 2);
+  }
+
   function updateHud() {
     const collected = level.shards.filter((s) => s.collected).length;
     const examined = level.relics.filter((r) => r.examined).length;
@@ -1727,14 +2079,16 @@
     progressPctEl.textContent = `${pct}%`;
   }
 
-  function resetLevel(enterPlaying = true) {
-    level = createLevel2Phase1();
+  function loadPhase(phase, enterPlaying = true) {
+    currentPhase = phase;
+    level = createLevel2(currentPhase);
     player = new Player(level.spawn.x, level.spawn.y);
     particles = new ParticleSystem();
     cameraX = 0;
     runElapsed = 0;
     manualLoreTimer = 0;
     hideLore();
+    syncPhaseUI();
     updateSunOptics(0, level, audio, particles);
 
     pauseOverlay.classList.add("hidden");
@@ -1750,11 +2104,15 @@
     updateHud();
   }
 
-  function beginGame() {
+  function beginGame(phase = currentPhase) {
     audio.ensureContext();
-    startOverlay.classList.add("hidden");
-    state = "playing";
-    canvas.focus();
+    if (phase !== currentPhase) {
+      loadPhase(phase, true);
+    } else {
+      startOverlay.classList.add("hidden");
+      state = "playing";
+      canvas.focus();
+    }
   }
 
   function togglePause() {
@@ -1775,10 +2133,14 @@
 
     const collected = level.shards.filter((s) => s.collected).length;
     const examined = level.relics.filter((r) => r.examined).length;
+    completeKickerEl.textContent = level.completeKicker;
+    completeHeadingEl.textContent = level.completeHeading;
+    completeDescEl.textContent = level.completeDesc;
     finalShardsEl.textContent = `${collected} / ${level.shards.length}`;
     finalRelicsEl.textContent = `${examined} / ${level.relics.length}`;
     finalTimeEl.textContent = formatTime(runElapsed);
 
+    nextPhaseBtn.classList.toggle("hidden", currentPhase !== 1);
     completeOverlay.classList.remove("hidden");
   }
 
@@ -1813,7 +2175,7 @@
     }
 
     if (e.code === "KeyR" && !e.repeat && state !== "start") {
-      resetLevel(true);
+      loadPhase(currentPhase, true);
     }
 
     if (e.code === "KeyM" && !e.repeat) {
@@ -1822,7 +2184,7 @@
     }
 
     if (e.code === "Enter" && state === "start") {
-      beginGame();
+      beginGame(currentPhase);
     }
   }
 
@@ -1839,11 +2201,16 @@
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
 
-  startBtn.addEventListener("click", beginGame);
+  selectP1Btn.addEventListener("click", () => loadPhase(1, true));
+  selectP2Btn.addEventListener("click", () => loadPhase(2, true));
+
+  startBtn.addEventListener("click", () => beginGame(currentPhase));
+  startP2Btn.addEventListener("click", () => beginGame(2));
   resumeBtn.addEventListener("click", togglePause);
-  pauseResetBtn.addEventListener("click", () => resetLevel(true));
-  replayBtn.addEventListener("click", () => resetLevel(true));
-  resetBtn.addEventListener("click", () => resetLevel(true));
+  pauseResetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
+  nextPhaseBtn.addEventListener("click", () => loadPhase(2, true));
+  replayBtn.addEventListener("click", () => loadPhase(currentPhase, true));
+  resetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
 
   audioToggleBtn.addEventListener("click", () => {
     const muted = audio.toggleMute();
@@ -1878,6 +2245,23 @@
     return closest;
   }
 
+  function updateMovableMirrors(dt, level, player, audio) {
+    for (const m of level.mirrors) {
+      if (!m.movable) continue;
+      const box = { x: m.x - 16, y: m.baseY - 40, w: 32, h: 40 };
+      if (player.overlaps(box) && Math.abs(player.vx) > 25 && player.y + player.h > m.baseY - 36) {
+        const pushDir = player.cx < m.x ? 1 : -1;
+        if (Math.sign(player.vx) === pushDir) {
+          const nextX = Math.max(m.trackMinX, Math.min(m.trackMaxX, m.x + player.vx * 0.72 * dt));
+          if (Math.abs(nextX - m.x) > 0.01) {
+            m.x = nextX;
+            audio.playMirrorRoll();
+          }
+        }
+      }
+    }
+  }
+
   function updateSimulation(dt) {
     worldTime += dt;
     audio.tick(dt);
@@ -1905,6 +2289,8 @@
       audio,
       particles
     );
+
+    updateMovableMirrors(dt, level, player, audio);
 
     const nearMirror = findNearbyMirror();
     if (nearMirror) {
@@ -2012,12 +2398,16 @@
   }
 
   window.__CeramicHeliostatLevel2Debug = {
+    createLevel2,
     createLevel2Phase1,
+    createLevel2Phase2,
     updateSunOptics,
+    updateMovableMirrors,
     castRayAgainstWorld,
     getMirrorGeometry
   };
 
+  syncPhaseUI();
   updateSunOptics(0, level, audio, particles);
   updateHud();
   requestAnimationFrame(frame);
