@@ -99,6 +99,13 @@
       this.playTone({ freq: 659.25, duration: 0.28, type: "sine", gain: 0.07, delay: 0.16 });
     }
 
+    playCollectorActivate() {
+      const chord = [261.63, 329.63, 392.0, 523.25, 659.25];
+      chord.forEach((n, idx) => {
+        this.playTone({ freq: n, duration: 0.42, type: "triangle", gain: 0.075, delay: idx * 0.08 });
+      });
+    }
+
     playComplete() {
       const notes = [440, 554.37, 659.25, 880];
       notes.forEach((n, idx) => {
@@ -257,9 +264,12 @@
       goal: { x: 3215, y: 372, w: 96, h: 148 },
       platforms,
       gates: [],
+      lifts: [],
       mirrors: [],
       skylights: [],
       receptors: [],
+      braziers: [],
+      collectorActive: false,
       tablets,
       shards,
       relics,
@@ -276,25 +286,20 @@
     ];
 
     const platforms = [
-      // Floors + sunken mirror-polishing basin
       { x: 0, y: 520, w: 1220, h: 120, type: "solid", style: "stone" },
       { x: 1220, y: 574, w: 460, h: 66, type: "solid", style: "claypit" },
       { x: 1680, y: 520, w: 1170, h: 120, type: "solid", style: "stone" },
 
-      // Left & right walls
       { x: -40, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
       { x: 2834, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
 
-      // Zone A: Left balcony shelves & Mirror #1 plinth
       { x: 255, y: 440, w: 130, h: 18, type: "shelf", style: "wood" },
       { x: 155, y: 358, w: 135, h: 18, type: "shelf", style: "wood" },
       { x: 485, y: 488, w: 110, h: 32, type: "solid", style: "terracotta" },
 
-      // Gate A stone lintel + movable gate
       { x: 1015, y: 46, w: 64, h: 269, type: "solid", style: "stone" },
       { x: 1030, y: 315, w: 34, h: 205, type: "solid", style: "gate", gateId: "gateA" },
 
-      // Zone B: Polishing basin pillars & shelves
       { x: 1220, y: 490, w: 70, h: 84, type: "solid", style: "terracotta" },
       { x: 1355, y: 462, w: 80, h: 112, type: "solid", style: "pillar" },
       { x: 1500, y: 448, w: 80, h: 126, type: "solid", style: "pillar" },
@@ -303,7 +308,6 @@
       { x: 1765, y: 432, w: 135, h: 18, type: "shelf", style: "wood" },
       { x: 1795, y: 344, w: 140, h: 18, type: "shelf", style: "wood" },
 
-      // Zone C: Mirror #2 plinth, upper shard shelf, & Kiln Seal Gate B
       { x: 2060, y: 452, w: 130, h: 68, type: "solid", style: "terracotta" },
       { x: 2230, y: 318, w: 145, h: 18, type: "shelf", style: "wood" },
       { x: 2610, y: 46, w: 58, h: 326, type: "solid", style: "stone" },
@@ -316,10 +320,10 @@
         x: 540,
         baseY: 488,
         pivotY: 452,
-        radius: 30,
-        angle: 0.0, // 0 = straight up; + right, - left
-        minAngle: -1.25,
-        maxAngle: 1.25,
+        radius: 32,
+        angle: 0.0,
+        minAngle: -1.35,
+        maxAngle: 1.35,
         label: "Bronze Heliostat #1"
       },
       {
@@ -327,15 +331,14 @@
         x: 2125,
         baseY: 452,
         pivotY: 416,
-        radius: 30,
+        radius: 32,
         angle: 0.12,
-        minAngle: -1.25,
-        maxAngle: 1.25,
+        minAngle: -1.35,
+        maxAngle: 1.35,
         label: "Bronze Heliostat #2"
       }
     ];
 
-    // Skylight #2 passes from (2260, 46) directly through Mirror #2 pivot (2125, 416)
     const sky2Dx = 2125 - 2260;
     const sky2Dy = 416 - 46;
     const sky2Len = Math.hypot(sky2Dx, sky2Dy);
@@ -504,19 +507,306 @@
       startHeading: "Discover the Sun Mirror",
       startDesc:
         "Beyond the workshop lies the Sunlit Atrium. Rotate the bronze heliostat mirrors with Q and E to steer beams of desert sunlight onto ancient solar seals.",
-      completeKicker: "Level 1 · Phase 2 Complete",
+      completeKicker: "Phase 2 Complete",
       completeHeading: "Sunlight Mastered",
       completeDesc:
-        "You redirected the afternoon sunbeams through the atrium and unsealed the heart of the Ancient Kiln!",
+        "You redirected the afternoon sunbeams through the atrium and unsealed the inner Collector Hall.",
       width: 2850,
       height: 620,
       spawn: { x: 88, y: 468 },
       goal: { x: 2700, y: 372, w: 96, h: 148 },
       platforms,
       gates,
+      lifts: [],
       mirrors,
       skylights,
       receptors,
+      braziers: [],
+      collectorActive: false,
+      tablets,
+      shards,
+      relics,
+      pots,
+      sunbeams,
+      lanterns
+    };
+  }
+
+  function createPhase3Level() {
+    const gates = [
+      { id: "gateKiln", x: 2530, y: 372, w: 30, h: 148, open: false, slide: 0 }
+    ];
+
+    const lifts = [
+      { id: "lift1", minY: 318, maxY: 492, active: false, phase: 0, dy: 0 }
+    ];
+
+    const platforms = [
+      // Floors + sunken bellows lift trough
+      { x: 0, y: 520, w: 920, h: 120, type: "solid", style: "stone" },
+      { x: 920, y: 565, w: 320, h: 75, type: "solid", style: "claypit" },
+      { x: 1240, y: 520, w: 1560, h: 120, type: "solid", style: "stone" },
+
+      // Walls
+      { x: -40, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+      { x: 2784, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+
+      // Stage 1: Left Sun-Bloom shelves & Mirror #1 plinth
+      { x: 240, y: 438, w: 125, h: 18, type: "shelf", style: "wood" },
+      { x: 130, y: 356, w: 130, h: 18, type: "shelf", style: "wood" },
+      { x: 375, y: 488, w: 110, h: 32, type: "solid", style: "terracotta" },
+
+      // Solar-powered lift + right step out of trough
+      { x: 960, y: 492, w: 120, h: 20, type: "solid", style: "lift", liftId: "lift1" },
+      { x: 1150, y: 448, w: 90, h: 72, type: "solid", style: "terracotta" },
+      { x: 1095, y: 375, w: 115, h: 18, type: "shelf", style: "wood" },
+      { x: 1245, y: 345, w: 100, h: 18, type: "shelf", style: "wood" },
+
+      // Stage 2: Upper Mirror #2 Balcony (ends at x=1485 so downward-right beam clears cleanly)
+      { x: 1330, y: 276, w: 155, h: 24, type: "solid", style: "terracotta" },
+
+      // Floor Mirror #3 plinth
+      { x: 1705, y: 488, w: 110, h: 32, type: "solid", style: "terracotta" },
+
+      // Optional upper shelves for Shard #3 & #4 (wood slats allow light through)
+      { x: 1935, y: 425, w: 135, h: 18, type: "shelf", style: "wood" },
+      { x: 2015, y: 335, w: 140, h: 18, type: "shelf", style: "wood" },
+
+      // Collector Altar plinth (sits below collector y=315)
+      { x: 2265, y: 365, w: 100, h: 155, type: "solid", style: "terracotta" },
+
+      // Kiln Furnace Gateway & Exit Archway
+      { x: 2515, y: 46, w: 60, h: 326, type: "solid", style: "stone" },
+      { x: 2530, y: 372, w: 30, h: 148, type: "solid", style: "gate", gateId: "gateKiln" }
+    ];
+
+    const mirrors = [
+      {
+        id: "p3_m1",
+        x: 430,
+        baseY: 488,
+        pivotY: 452,
+        radius: 34,
+        angle: 0.0,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        label: "Atrium Mirror #1"
+      },
+      {
+        id: "p3_m2",
+        x: 1440,
+        baseY: 276,
+        pivotY: 240,
+        radius: 34,
+        angle: 0.25,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        label: "Upper Relay Mirror #2"
+      },
+      {
+        id: "p3_m3",
+        x: 1760,
+        baseY: 488,
+        pivotY: 452,
+        radius: 34,
+        angle: -0.25,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        label: "Collector Mirror #3"
+      }
+    ];
+
+    const skylights = [
+      {
+        id: "p3_sky1",
+        originX: 430,
+        originY: 46,
+        dx: 0,
+        dy: 1,
+        segments: [],
+        hitMirror: null
+      },
+      {
+        id: "p3_sky2",
+        originX: 1440,
+        originY: 46,
+        dx: 0,
+        dy: 1,
+        segments: [],
+        hitMirror: null
+      }
+    ];
+
+    const receptors = [
+      {
+        id: "recBloom3",
+        x: 255,
+        y: 290,
+        radius: 22,
+        charge: 0,
+        activated: false,
+        lit: false,
+        unlocksShardId: "p3_s1",
+        conduitPoints: [
+          [255, 290],
+          [195, 290],
+          [195, 314]
+        ],
+        label: "Sun-Bloom Cage"
+      },
+      {
+        id: "recLift",
+        x: 740,
+        y: 385,
+        radius: 24,
+        charge: 0,
+        activated: false,
+        lit: false,
+        activatesLiftId: "lift1",
+        conduitPoints: [
+          [740, 385],
+          [855, 385],
+          [855, 508],
+          [960, 508]
+        ],
+        label: "Solar Lift Conduit"
+      },
+      {
+        id: "recCollector",
+        x: 2315,
+        y: 315,
+        radius: 32,
+        kind: "collector",
+        charge: 0,
+        activated: false,
+        lit: false,
+        isCollector: true,
+        opensGateId: "gateKiln",
+        conduitPoints: [
+          [2315, 315],
+          [2315, 440],
+          [2450, 440],
+          [2530, 390]
+        ],
+        label: "First Kiln Solar Collector"
+      }
+    ];
+
+    const braziers = [
+      { x: 1620, y: 520 },
+      { x: 1920, y: 520 },
+      { x: 2210, y: 520 },
+      { x: 2445, y: 520 }
+    ];
+
+    const tablets = [
+      {
+        id: "p3_lift",
+        x: 325,
+        y: 520,
+        tag: "Kiln Hall · Solar Machinery",
+        title: "Power the Solar Lift",
+        body: "Rotate Mirror #1 with E to shine sunlight onto the Lift Conduit—awakening the terracotta lift ahead."
+      },
+      {
+        id: "p3_relay",
+        x: 1385,
+        y: 276,
+        tag: "Kiln Hall · Relay Alignment",
+        title: "Bounce Light Downward",
+        body: "Angle Upper Mirror #2 steeply clockwise (Q/E) so the vertical beam bounces down-right onto Floor Mirror #3."
+      },
+      {
+        id: "p3_collector",
+        x: 1660,
+        y: 520,
+        tag: "Kiln Hall · First Collector",
+        title: "Activate the First Collector",
+        body: "Once Mirror #3 catches the beam, rotate it to align reflected sunlight into the First Kiln Collector to power the energy system!"
+      }
+    ];
+
+    const shards = [
+      { id: "p3_s1", x: 195, y: 314, collected: false, locked: true },
+      { id: "p3_s2", x: 1152, y: 332, collected: false, locked: false },
+      { id: "p3_s3", x: 1605, y: 472, collected: false, locked: false },
+      { id: "p3_s4", x: 2085, y: 292, collected: false, locked: false },
+      { id: "p3_s5", x: 2435, y: 476, collected: false, locked: false }
+    ];
+
+    const relics = [
+      {
+        id: "bellows",
+        x: 615,
+        y: 520,
+        kind: "wheel",
+        examined: false,
+        title: "Solar Counterweight Winch",
+        body: "Heated air inside copper bellows lifts heavy terracotta platforms whenever sunlight energizes the wall conduit."
+      },
+      {
+        id: "relayPedestal",
+        x: 1560,
+        y: 520,
+        kind: "blueprint",
+        examined: false,
+        title: "Two-Stage Relay Sketch",
+        body: "Guild engineers paired an upper balcony mirror with a floor mirror to direct high skylight straight into the parabolic collector."
+      },
+      {
+        id: "collectorCore",
+        x: 2395,
+        y: 520,
+        kind: "amphorae",
+        examined: false,
+        title: "Ceramic Collector Hearth",
+        body: "Curved white-glazed ceramic petals concentrate scattered light onto a central quartz core, igniting the kiln's primary energy grid."
+      }
+    ];
+
+    const pots = [
+      { x: 195, y: 520, variant: 0, broken: false },
+      { x: 525, y: 520, variant: 2, broken: false },
+      { x: 1300, y: 520, variant: 1, broken: false },
+      { x: 1875, y: 520, variant: 0, broken: false },
+      { x: 2490, y: 520, variant: 2, broken: false }
+    ];
+
+    const sunbeams = [
+      { x: 365, w: 130, skew: 0, alpha: 0.1 },
+      { x: 1375, w: 130, skew: 0, alpha: 0.1 },
+      { x: 2245, w: 150, skew: 75, alpha: 0.08 }
+    ];
+
+    const lanterns = [
+      { x: 280, y: 105, len: 76 },
+      { x: 850, y: 95, len: 84 },
+      { x: 1620, y: 105, len: 76 },
+      { x: 2150, y: 98, len: 82 }
+    ];
+
+    return {
+      phase: 3,
+      title: "Phase 3 — Activate the First Collector",
+      startHeading: "Activate the First Collector",
+      startDesc:
+        "Enter the Primary Collector Hall. Align multi-mirror reflections to power the solar lift and ignite the Ancient Kiln's First Solar Collector.",
+      completeKicker: "Level 1 Complete",
+      completeHeading: "First Energy System Awakened",
+      completeDesc:
+        "Sunlight surges through the ceramic collector and copper conduits—the Ancient Kiln's first energy system is alive!",
+      width: 2800,
+      height: 620,
+      spawn: { x: 88, y: 468 },
+      goal: { x: 2635, y: 372, w: 96, h: 148 },
+      platforms,
+      gates,
+      lifts,
+      mirrors,
+      skylights,
+      receptors,
+      braziers,
+      collectorActive: false,
       tablets,
       shards,
       relics,
@@ -527,7 +817,9 @@
   }
 
   function createLevel(phase) {
-    return phase === 2 ? createPhase2Level() : createPhase1Level();
+    if (phase === 3) return createPhase3Level();
+    if (phase === 2) return createPhase2Level();
+    return createPhase1Level();
   }
 
   function isPlatformActive(plat, level) {
@@ -601,7 +893,6 @@
   }
 
   function getMirrorGeometry(m) {
-    // angle = 0 => normal points straight up (0, -1); tangent along surface is (cos a, sin a)
     const nx = Math.sin(m.angle);
     const ny = -Math.cos(m.angle);
     const tx = Math.cos(m.angle);
@@ -621,7 +912,6 @@
     let hitType = "bounds";
     let hitObj = null;
 
-    // Ceiling & floor/walls
     if (dy < -1e-6) {
       const tTop = (46 - oy) / dy;
       if (tTop > 0.001 && tTop < bestT) {
@@ -683,71 +973,85 @@
     };
   }
 
-  function updateSunOptics(dt, level, audio, particles) {
+  function updateSunOptics(dt, level, audio, particles, onCollectorActivated) {
     for (const rec of level.receptors) {
       rec.lit = false;
     }
 
+    const MAX_BOUNCES = 4;
     for (const sky of level.skylights) {
       sky.segments = [];
-      sky.hitMirror = null;
+      let ox = sky.originX;
+      let oy = sky.originY;
+      let dx = sky.dx;
+      let dy = sky.dy;
+      let ignoreMirrorId = null;
 
-      const hit1 = castRayAgainstWorld(sky.originX, sky.originY, sky.dx, sky.dy, level);
-      sky.segments.push({
-        x1: sky.originX,
-        y1: sky.originY,
-        x2: hit1.x,
-        y2: hit1.y,
-        kind: "incoming"
-      });
+      for (let bounce = 0; bounce < MAX_BOUNCES; bounce++) {
+        const hit = castRayAgainstWorld(ox, oy, dx, dy, level, ignoreMirrorId);
+        sky.segments.push({
+          x1: ox,
+          y1: oy,
+          x2: hit.x,
+          y2: hit.y,
+          kind: bounce === 0 ? "incoming" : "reflected",
+          hitType: hit.hitType
+        });
 
-      if (hit1.hitType === "mirror") {
-        const { mirror, geom } = hit1.hitObj;
-        const dot = sky.dx * geom.nx + sky.dy * geom.ny;
-        // Reflect only if hitting the reflective front surface
-        if (dot < -0.05) {
-          const rx = sky.dx - 2 * dot * geom.nx;
-          const ry = sky.dy - 2 * dot * geom.ny;
-          const rLen = Math.hypot(rx, ry) || 1;
-          const ndx = rx / rLen;
-          const ndy = ry / rLen;
+        if (hit.hitType === "receptor" && hit.hitObj) {
+          hit.hitObj.lit = true;
+          break;
+        }
 
-          const hit2 = castRayAgainstWorld(hit1.x, hit1.y, ndx, ndy, level, mirror.id);
-          sky.segments.push({
-            x1: hit1.x,
-            y1: hit1.y,
-            x2: hit2.x,
-            y2: hit2.y,
-            kind: "reflected",
-            hitType: hit2.hitType
-          });
-          sky.hitMirror = { x: hit1.x, y: hit1.y, mirror };
-
-          if (hit2.hitType === "receptor" && hit2.hitObj) {
-            hit2.hitObj.lit = true;
+        if (hit.hitType === "mirror") {
+          const { mirror, geom } = hit.hitObj;
+          const dot = dx * geom.nx + dy * geom.ny;
+          if (dot < -0.05) {
+            const rx = dx - 2 * dot * geom.nx;
+            const ry = dy - 2 * dot * geom.ny;
+            const rLen = Math.hypot(rx, ry) || 1;
+            ox = hit.x;
+            oy = hit.y;
+            dx = rx / rLen;
+            dy = ry / rLen;
+            ignoreMirrorId = mirror.id;
+            continue;
           }
         }
+        break;
       }
     }
 
-    // Charge / activate receptors and animate gates
     for (const rec of level.receptors) {
       if (rec.activated) {
         rec.charge = 1;
         continue;
       }
       if (rec.lit) {
-        rec.charge = Math.min(1, rec.charge + dt * 1.9);
+        rec.charge = Math.min(1, rec.charge + dt * 1.85);
         if (rec.charge >= 1) {
           rec.activated = true;
-          audio.playGateOpen();
-          particles.emitBurst(rec.x, rec.y, "#f5c26b", 18);
+          particles.emitBurst(rec.x, rec.y, "#f5c26b", 22);
+
+          if (rec.isCollector) {
+            level.collectorActive = true;
+            if (audio.playCollectorActivate) audio.playCollectorActivate();
+            if (onCollectorActivated) onCollectorActivated();
+          } else {
+            audio.playGateOpen();
+          }
 
           if (rec.opensGateId) {
             const gate = level.gates.find((g) => g.id === rec.opensGateId);
             if (gate) {
               gate.open = true;
               particles.emitDust(gate.x + gate.w * 0.5, gate.y + gate.h, 12, 1.2);
+            }
+          }
+          if (rec.activatesLiftId) {
+            const lift = level.lifts.find((l) => l.id === rec.activatesLiftId);
+            if (lift) {
+              lift.active = true;
             }
           }
           if (rec.unlocksShardId) {
@@ -759,7 +1063,7 @@
           }
         }
       } else {
-        rec.charge = Math.max(0, rec.charge - dt * 1.1);
+        rec.charge = Math.max(0, rec.charge - dt * 1.05);
       }
     }
 
@@ -767,6 +1071,20 @@
       if (gate.open && gate.slide < 1) {
         gate.slide = Math.min(1, gate.slide + dt * 2.1);
       }
+    }
+
+    for (const lift of level.lifts) {
+      lift.dy = 0;
+      if (!lift.active) continue;
+      const plat = level.platforms.find((p) => p.liftId === lift.id);
+      if (!plat) continue;
+
+      lift.phase += dt * 0.95;
+      // Smooth wave with brief plateau at top & bottom
+      const wave = 0.5 - 0.5 * Math.cos(lift.phase);
+      const targetY = lift.maxY - wave * (lift.maxY - lift.minY);
+      lift.dy = targetY - plat.y;
+      plat.y = targetY;
     }
   }
 
@@ -787,6 +1105,7 @@
       this.facing = 1;
       this.onGround = false;
       this.onShelf = false;
+      this.standingLiftId = null;
 
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
@@ -808,6 +1127,14 @@
     }
 
     update(dt, input, level, audio, particles) {
+      // Carry player vertically if riding an active solar lift
+      if (this.onGround && this.standingLiftId && level.lifts) {
+        const lift = level.lifts.find((l) => l.id === this.standingLiftId);
+        if (lift && lift.dy !== 0) {
+          this.y += lift.dy;
+        }
+      }
+
       const MOVE_SPEED = 275;
       const GROUND_ACCEL = 1900;
       const GROUND_DECEL = 2200;
@@ -870,6 +1197,7 @@
         this.vy = JUMP_VEL;
         this.onGround = false;
         this.onShelf = false;
+        this.standingLiftId = null;
         this.coyoteTimer = 0;
         this.jumpBufferTimer = 0;
         this.scaleX = 0.82;
@@ -909,6 +1237,7 @@
       this.y += this.vy * dt;
       this.onGround = false;
       this.onShelf = false;
+      this.standingLiftId = null;
 
       for (const plat of level.platforms) {
         if (!isPlatformActive(plat, level)) continue;
@@ -919,6 +1248,7 @@
             this.y = plat.y - this.h;
             this.vy = 0;
             this.onGround = true;
+            if (plat.liftId) this.standingLiftId = plat.liftId;
           } else if (this.vy < 0) {
             this.y = plat.y + plat.h;
             this.vy = 0;
@@ -1077,15 +1407,16 @@
       const ctx = this.ctx;
       ctx.clearRect(0, 0, this.width, this.height);
 
-      this.drawBackdrop(ctx, cameraX, time, level.phase);
+      this.drawBackdrop(ctx, cameraX, time, level);
 
       ctx.save();
       ctx.translate(-cameraX, 0);
 
       this.drawWorkshopArchitecture(ctx, level);
       this.drawSunbeams(ctx, level.sunbeams, time);
-      this.drawConduits(ctx, level.receptors);
-      this.drawPlatforms(ctx, level.platforms, level.gates);
+      this.drawBraziers(ctx, level.braziers, level.collectorActive, time);
+      this.drawConduits(ctx, level.receptors, time);
+      this.drawPlatforms(ctx, level.platforms, level.gates, level.lifts);
       this.drawLanterns(ctx, level.lanterns, time);
       this.drawTablets(ctx, level.tablets, player, time);
       this.drawPots(ctx, level.pots);
@@ -1093,7 +1424,7 @@
       this.drawMirrors(ctx, level.mirrors, nearMirror, time);
       this.drawRelics(ctx, level.relics, nearRelic, time);
       this.drawShards(ctx, level.shards, time);
-      this.drawKilnGoal(ctx, level.goal, player, time);
+      this.drawKilnGoal(ctx, level.goal, player, time, level);
       this.drawFocusedRays(ctx, level.skylights, time);
       this.drawPlayer(ctx, player, time);
       particles.draw(ctx);
@@ -1101,9 +1432,13 @@
       ctx.restore();
     }
 
-    drawBackdrop(ctx, cameraX, time, phase) {
+    drawBackdrop(ctx, cameraX, time, level) {
       const sky = ctx.createLinearGradient(0, 0, 0, this.height);
-      if (phase === 2) {
+      if (level.phase === 3) {
+        sky.addColorStop(0, level.collectorActive ? "#382114" : "#221612");
+        sky.addColorStop(0.55, level.collectorActive ? "#4c2b18" : "#2d1d17");
+        sky.addColorStop(1, "#180f0b");
+      } else if (level.phase === 2) {
         sky.addColorStop(0, "#332016");
         sky.addColorStop(0.55, "#472c1d");
         sky.addColorStop(1, "#1e130e");
@@ -1116,7 +1451,7 @@
       ctx.fillRect(0, 0, this.width, this.height);
 
       const p1 = -(cameraX * 0.16) % 600;
-      ctx.fillStyle = phase === 2 ? "#593523" : "#4d2f20";
+      ctx.fillStyle = level.phase === 3 ? "#3e2418" : level.phase === 2 ? "#593523" : "#4d2f20";
       for (let i = -1; i < 4; i++) {
         const bx = p1 + i * 600;
         ctx.beginPath();
@@ -1130,19 +1465,19 @@
       }
 
       const p2 = -(cameraX * 0.38) % 360;
-      ctx.fillStyle = "#291912";
+      ctx.fillStyle = "#241610";
       for (let i = -1; i < 5; i++) {
         const ax = p2 + i * 360;
         ctx.fillRect(ax, 60, 46, 480);
         ctx.beginPath();
         ctx.arc(ax + 180, 175, 134, Math.PI, 0, false);
         ctx.lineWidth = 28;
-        ctx.strokeStyle = "#291912";
+        ctx.strokeStyle = "#241610";
         ctx.stroke();
       }
 
-      const pulse = 0.08 + 0.03 * Math.sin(time * 2);
-      const glow = ctx.createRadialGradient(this.width * 0.85, 180, 20, this.width * 0.85, 180, 380);
+      const pulse = (level.collectorActive ? 0.16 : 0.08) + 0.03 * Math.sin(time * 2);
+      const glow = ctx.createRadialGradient(this.width * 0.85, 180, 20, this.width * 0.85, 180, 420);
       glow.addColorStop(0, `rgba(245, 194, 107, ${pulse})`);
       glow.addColorStop(1, "rgba(245, 194, 107, 0)");
       ctx.fillStyle = glow;
@@ -1153,7 +1488,6 @@
       ctx.fillStyle = "#19100c";
       ctx.fillRect(0, 0, level.width, 46);
 
-      // Draw skylight apertures in ceiling for Phase 2
       for (const sky of level.skylights) {
         ctx.fillStyle = "#ffdf9e";
         ctx.fillRect(sky.originX - 24, 34, 48, 12);
@@ -1162,7 +1496,9 @@
       for (let x = 120; x < level.width; x += 260) {
         ctx.fillStyle = "#241610";
         ctx.fillRect(x, 46, 28, 32);
-        ctx.strokeStyle = "rgba(217, 107, 67, 0.16)";
+        ctx.strokeStyle = level.collectorActive
+          ? "rgba(245, 194, 107, 0.32)"
+          : "rgba(217, 107, 67, 0.16)";
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(x + 14, 190, 26, 0, Math.PI * 2);
@@ -1192,14 +1528,50 @@
       }
     }
 
-    drawConduits(ctx, receptors) {
+    drawBraziers(ctx, braziers, lit, time) {
+      for (let i = 0; i < braziers.length; i++) {
+        const b = braziers[i];
+        ctx.fillStyle = "#5c3926";
+        ctx.fillRect(b.x - 14, b.y - 24, 28, 24);
+        ctx.fillStyle = "#8a5337";
+        ctx.fillRect(b.x - 18, b.y - 30, 36, 8);
+
+        if (lit) {
+          const flick = Math.sin(time * 9 + i * 1.7) * 3;
+          const halo = ctx.createRadialGradient(b.x, b.y - 42, 4, b.x, b.y - 42, 46);
+          halo.addColorStop(0, "rgba(255, 195, 92, 0.5)");
+          halo.addColorStop(1, "rgba(255, 130, 40, 0)");
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y - 42, 46, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ff9f43";
+          ctx.beginPath();
+          ctx.moveTo(b.x - 11, b.y - 30);
+          ctx.quadraticCurveTo(b.x + flick, b.y - 60, b.x + 11, b.y - 30);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffeaa7";
+          ctx.beginPath();
+          ctx.moveTo(b.x - 5, b.y - 30);
+          ctx.quadraticCurveTo(b.x - flick * 0.5, b.y - 48, b.x + 5, b.y - 30);
+          ctx.fill();
+        }
+      }
+    }
+
+    drawConduits(ctx, receptors, time) {
       for (const rec of receptors) {
         if (!rec.conduitPoints || rec.conduitPoints.length < 2) continue;
         ctx.save();
-        ctx.lineWidth = 5;
+        ctx.lineWidth = rec.isCollector ? 7 : 5;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
-        ctx.strokeStyle = rec.activated ? "#f5c26b" : "rgba(181, 134, 86, 0.35)";
+        const pulse = rec.activated ? 0.78 + 0.22 * Math.sin(time * 5) : 1;
+        ctx.strokeStyle = rec.activated
+          ? `rgba(255, 212, 102, ${pulse.toFixed(3)})`
+          : "rgba(181, 134, 86, 0.35)";
         ctx.beginPath();
         ctx.moveTo(rec.conduitPoints[0][0], rec.conduitPoints[0][1]);
         for (let i = 1; i < rec.conduitPoints.length; i++) {
@@ -1210,7 +1582,7 @@
       }
     }
 
-    drawPlatforms(ctx, platforms, gates) {
+    drawPlatforms(ctx, platforms, gates, lifts) {
       for (const p of platforms) {
         if (p.style === "wall") continue;
 
@@ -1225,6 +1597,19 @@
           ctx.strokeStyle = gate && gate.open ? "#f5c26b" : "#b87a4b";
           ctx.lineWidth = 2;
           ctx.strokeRect(p.x + 1, drawY + 1, p.w - 2, Math.max(4, drawH - 2));
+          continue;
+        }
+
+        if (p.style === "lift") {
+          const lift = lifts.find((l) => l.id === p.liftId);
+          const active = lift && lift.active;
+          ctx.fillStyle = active ? "#a8643a" : "#5e3e2d";
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.fillStyle = active ? "#f5c26b" : "#87614a";
+          ctx.fillRect(p.x, p.y, p.w, 5);
+          ctx.strokeStyle = active ? "rgba(255, 224, 130, 0.55)" : "rgba(255, 245, 232, 0.15)";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(p.x + 2, p.y + 2, p.w - 4, p.h - 4);
           continue;
         }
 
@@ -1347,39 +1732,56 @@
     drawReceptors(ctx, receptors, time) {
       for (const r of receptors) {
         const active = r.activated;
-        const glowAlpha = active ? 0.55 : r.lit ? 0.45 : 0.14;
-        const glow = ctx.createRadialGradient(r.x, r.y, 4, r.x, r.y, r.radius + 20);
+        const isCollector = r.kind === "collector";
+        const glowAlpha = active ? 0.65 : r.lit ? 0.48 : 0.14;
+        const glowR = r.radius + (isCollector ? 38 : 20);
+
+        const glow = ctx.createRadialGradient(r.x, r.y, 4, r.x, r.y, glowR);
         glow.addColorStop(0, `rgba(255, 214, 110, ${glowAlpha})`);
         glow.addColorStop(1, "rgba(255, 214, 110, 0)");
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(r.x, r.y, r.radius + 20, 0, Math.PI * 2);
+        ctx.arc(r.x, r.y, glowR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Outer bronze housing
+        if (isCollector) {
+          // Ceramic parabolic collector petals surrounding the core
+          ctx.save();
+          ctx.translate(r.x, r.y);
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI * 2 * i) / 6 + (active ? time * 0.25 : 0);
+            ctx.save();
+            ctx.rotate(a);
+            ctx.fillStyle = active ? "#f4e6d2" : "#9c7b63";
+            ctx.beginPath();
+            ctx.ellipse(0, -r.radius - 10, 7, 13, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+
         ctx.fillStyle = "#4b3022";
         ctx.beginPath();
         ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.strokeStyle = active ? "#ffd97d" : "#b48249";
-        ctx.lineWidth = 3;
+        ctx.lineWidth = isCollector ? 4 : 3;
         ctx.stroke();
 
-        // Charge progress arc
         if (r.charge > 0) {
           ctx.strokeStyle = "#fff1a8";
-          ctx.lineWidth = 4;
+          ctx.lineWidth = 4.5;
           ctx.beginPath();
           ctx.arc(r.x, r.y, r.radius - 4, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * r.charge);
           ctx.stroke();
         }
 
-        // Inner solar crystal
-        const pulse = active ? 1 + Math.sin(time * 5) * 0.08 : 1;
+        const pulse = active ? 1 + Math.sin(time * 5) * 0.1 : 1;
         ctx.fillStyle = active ? "#ffe680" : r.lit ? "#f5c26b" : "#7b5a3c";
         ctx.beginPath();
-        ctx.arc(r.x, r.y, 9 * pulse, 0, Math.PI * 2);
+        ctx.arc(r.x, r.y, (isCollector ? 13 : 9) * pulse, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -1389,13 +1791,11 @@
         const g = getMirrorGeometry(m);
         const isNear = nearMirror && nearMirror.id === m.id;
 
-        // Pedestal yoke
         ctx.fillStyle = "#5c3f2e";
         ctx.fillRect(m.x - 14, m.pivotY, 28, m.baseY - m.pivotY);
         ctx.fillStyle = "#b5844b";
         ctx.fillRect(m.x - 18, m.baseY - 7, 36, 7);
 
-        // Degree protractor arc when player is near
         if (isNear) {
           ctx.save();
           ctx.strokeStyle = "rgba(245, 194, 107, 0.35)";
@@ -1405,7 +1805,6 @@
           ctx.arc(m.x, m.pivotY, m.radius + 14, -Math.PI * 0.92, -Math.PI * 0.08);
           ctx.stroke();
 
-          // Normal vector indicator
           ctx.beginPath();
           ctx.moveTo(m.x, m.pivotY);
           ctx.lineTo(m.x + g.nx * (m.radius + 14), m.pivotY + g.ny * (m.radius + 14));
@@ -1413,7 +1812,6 @@
           ctx.restore();
         }
 
-        // Bronze stone backing plate
         ctx.save();
         ctx.lineCap = "round";
         ctx.strokeStyle = "#7c5230";
@@ -1423,7 +1821,6 @@
         ctx.lineTo(g.x2 - g.nx * 3, g.y2 - g.ny * 3);
         ctx.stroke();
 
-        // Polished reflective bronze surface
         ctx.strokeStyle = isNear ? "#ffe29a" : "#f2c166";
         ctx.lineWidth = 5;
         ctx.beginPath();
@@ -1432,7 +1829,6 @@
         ctx.stroke();
         ctx.restore();
 
-        // Pivot hub
         ctx.fillStyle = "#c98b44";
         ctx.beginPath();
         ctx.arc(m.x, m.pivotY, 6, 0, Math.PI * 2);
@@ -1466,7 +1862,6 @@
           ctx.save();
           ctx.lineCap = "round";
 
-          // Outer warm sunbeam glow
           ctx.strokeStyle =
             seg.kind === "reflected"
               ? `rgba(255, 214, 110, ${(0.28 * pulse).toFixed(3)})`
@@ -1477,7 +1872,6 @@
           ctx.lineTo(seg.x2, seg.y2);
           ctx.stroke();
 
-          // Bright solar core
           ctx.strokeStyle =
             seg.kind === "reflected"
               ? `rgba(255, 245, 195, ${(0.9 * pulse).toFixed(3)})`
@@ -1488,7 +1882,6 @@
           ctx.lineTo(seg.x2, seg.y2);
           ctx.stroke();
 
-          // End flare
           const flareR = seg.kind === "reflected" ? 12 : 10;
           const flare = ctx.createRadialGradient(seg.x2, seg.y2, 1, seg.x2, seg.y2, flareR);
           flare.addColorStop(0, "rgba(255, 250, 220, 0.95)");
@@ -1569,7 +1962,6 @@
         const sy = s.y + bob;
 
         if (s.locked) {
-          // Sun-Bloom golden bud enclosing locked shard
           ctx.strokeStyle = "rgba(245, 194, 107, 0.8)";
           ctx.lineWidth = 2.5;
           ctx.beginPath();
@@ -1610,10 +2002,11 @@
       }
     }
 
-    drawKilnGoal(ctx, goal, player, time) {
+    drawKilnGoal(ctx, goal, player, time, level) {
       const cx = goal.x + goal.w * 0.5;
       const dist = Math.abs(player.cx - cx);
       const proximity = Math.max(0.35, Math.min(1, 1 - dist / 450));
+      const energyBoost = level.collectorActive ? 1.15 : 1;
 
       ctx.fillStyle = "#7a3b25";
       ctx.beginPath();
@@ -1621,7 +2014,7 @@
       ctx.fill();
 
       const portalGrad = ctx.createLinearGradient(cx, goal.y, cx, goal.y + goal.h);
-      portalGrad.addColorStop(0, `rgba(255, 214, 130, ${0.85 * proximity})`);
+      portalGrad.addColorStop(0, `rgba(255, 214, 130, ${Math.min(1, 0.85 * proximity * energyBoost)})`);
       portalGrad.addColorStop(1, `rgba(217, 107, 67, ${0.55 * proximity})`);
       ctx.fillStyle = portalGrad;
       ctx.beginPath();
@@ -1630,7 +2023,7 @@
 
       ctx.save();
       ctx.translate(cx, goal.y - 2);
-      ctx.rotate(time * 0.5);
+      ctx.rotate(time * (level.collectorActive ? 1.4 : 0.5));
       ctx.strokeStyle = "#f5c26b";
       ctx.lineWidth = 2;
       for (let a = 0; a < 8; a++) {
@@ -1721,6 +2114,7 @@
   const phaseTitleEl = document.getElementById("phase-title");
   const selectP1Btn = document.getElementById("select-p1-btn");
   const selectP2Btn = document.getElementById("select-p2-btn");
+  const selectP3Btn = document.getElementById("select-p3-btn");
 
   const startOverlay = document.getElementById("start-overlay");
   const startHeadingEl = document.getElementById("start-heading");
@@ -1734,6 +2128,7 @@
 
   const startBtn = document.getElementById("start-btn");
   const startP2Btn = document.getElementById("start-p2-btn");
+  const startP3Btn = document.getElementById("start-p3-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const pauseResetBtn = document.getElementById("pause-reset-btn");
   const nextPhaseBtn = document.getElementById("next-phase-btn");
@@ -1817,11 +2212,13 @@
     phaseTitleEl.textContent = level.title;
     selectP1Btn.classList.toggle("active", currentPhase === 1);
     selectP2Btn.classList.toggle("active", currentPhase === 2);
+    selectP3Btn.classList.toggle("active", currentPhase === 3);
 
     startHeadingEl.textContent = level.startHeading;
     startDescEl.textContent = level.startDesc;
-    startBtn.textContent = currentPhase === 1 ? "Begin Phase 1" : "Begin Phase 2";
+    startBtn.textContent = `Begin Phase ${currentPhase}`;
     startP2Btn.classList.toggle("hidden", currentPhase === 2);
+    startP3Btn.classList.toggle("hidden", currentPhase === 3);
   }
 
   function updateHud() {
@@ -1902,7 +2299,12 @@
     finalRelicsEl.textContent = `${examined} / ${level.relics.length}`;
     finalTimeEl.textContent = formatTime(runElapsed);
 
-    nextPhaseBtn.classList.toggle("hidden", currentPhase !== 1);
+    if (currentPhase < 3) {
+      nextPhaseBtn.textContent = `Continue to Phase ${currentPhase + 1}`;
+      nextPhaseBtn.classList.remove("hidden");
+    } else {
+      nextPhaseBtn.classList.add("hidden");
+    }
     completeOverlay.classList.remove("hidden");
   }
 
@@ -1965,12 +2367,16 @@
 
   selectP1Btn.addEventListener("click", () => loadPhase(1, true));
   selectP2Btn.addEventListener("click", () => loadPhase(2, true));
+  selectP3Btn.addEventListener("click", () => loadPhase(3, true));
 
   startBtn.addEventListener("click", () => beginGame(currentPhase));
   startP2Btn.addEventListener("click", () => beginGame(2));
+  startP3Btn.addEventListener("click", () => beginGame(3));
   resumeBtn.addEventListener("click", togglePause);
   pauseResetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
-  nextPhaseBtn.addEventListener("click", () => loadPhase(2, true));
+  nextPhaseBtn.addEventListener("click", () => {
+    if (currentPhase < 3) loadPhase(currentPhase + 1, true);
+  });
   replayBtn.addEventListener("click", () => loadPhase(currentPhase, true));
   resetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
 
@@ -2042,7 +2448,7 @@
       if (rotDir !== 0) {
         const nextAngle = Math.max(
           nearMirror.minAngle,
-          Math.min(nearMirror.maxAngle, nearMirror.angle + rotDir * 1.05 * dt)
+          Math.min(nearMirror.maxAngle, nearMirror.angle + rotDir * 0.85 * dt)
         );
         if (Math.abs(nextAngle - nearMirror.angle) > 1e-4) {
           nearMirror.angle = nextAngle;
@@ -2052,7 +2458,14 @@
     }
 
     if (level.skylights.length > 0) {
-      updateSunOptics(dt, level, audio, particles);
+      updateSunOptics(dt, level, audio, particles, () => {
+        showLore(
+          "Kiln System Awakened",
+          "First Solar Collector Activated",
+          "Focused sunlight fills the copper conduits—the kiln braziers ignite and the inner furnace gate unseals!",
+          6.0
+        );
+      });
     }
 
     for (const shard of level.shards) {
@@ -2141,7 +2554,6 @@
     requestAnimationFrame(frame);
   }
 
-  // Expose minimal test hooks on window when running headless checks
   window.__CeramicHeliostatDebug = {
     createLevel,
     castRayAgainstWorld,
