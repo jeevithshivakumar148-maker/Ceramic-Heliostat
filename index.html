@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ceramic Heliostat — Level 1: Enter the Ancient Workshop</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <div class="game-shell">
+    <header class="hud-top">
+      <div class="level-badge">
+        <span class="tier-pill">Beginner</span>
+        <div class="level-titles">
+          <span class="level-name">Level 1 · Introduction to the Ancient Kiln</span>
+          <h1 class="phase-name">Phase 1 — Enter the Ancient Workshop</h1>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-chip" title="Sun-Glaze Shards Collected">
+          <span class="stat-icon shard-icon" aria-hidden="true">◆</span>
+          <span id="shard-count">0 / 5</span>
+        </div>
+        <div class="stat-chip" title="Workshop Relics Examined">
+          <span class="stat-icon relic-icon" aria-hidden="true">☀</span>
+          <span id="relic-count">0 / 3</span>
+        </div>
+        <button id="audio-toggle" class="icon-btn" type="button" aria-label="Toggle sound" title="Toggle Sound (M)">
+          🔊
+        </button>
+        <button id="reset-btn" class="icon-btn" type="button" aria-label="Restart Phase" title="Restart Phase (R)">
+          ↺
+        </button>
+      </div>
+    </header>
+
+    <main class="canvas-stage">
+      <canvas id="game-canvas" width="1120" height="620" tabindex="0"></canvas>
+
+      <!-- Contextual Lore / Hint Toast -->
+      <div id="lore-banner" class="lore-banner hidden" aria-live="polite">
+        <div class="lore-tag" id="lore-tag">Ancient Tablet</div>
+        <div class="lore-title" id="lore-title"></div>
+        <p class="lore-body" id="lore-body"></p>
+      </div>
+
+      <!-- Start Overlay -->
+      <div id="start-overlay" class="overlay-card">
+        <div class="overlay-kicker">Ceramic Heliostat · Level 1</div>
+        <h2>Enter the Ancient Workshop</h2>
+        <p class="overlay-desc">
+          Step inside the sun-bleached ruins of the forgotten pottery guild. Learn your footing across weathered drying shelves, examine dusty relics, and reach the sealed threshold of the Ancient Kiln.
+        </p>
+        <div class="controls-grid">
+          <div class="control-item"><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd><span>Move</span></div>
+          <div class="control-item"><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd><span>Jump (Hold for higher)</span></div>
+          <div class="control-item"><kbd>S</kbd> / <kbd>↓</kbd><span>Drop through shelf</span></div>
+          <div class="control-item"><kbd>E</kbd><span>Inspect relic</span></div>
+        </div>
+        <button id="start-btn" class="primary-btn" type="button">Begin Exploration</button>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay" class="overlay-card hidden">
+        <div class="overlay-kicker">Paused</div>
+        <h2>Workshop Resting</h2>
+        <p class="overlay-desc">Dust settles softly in the beams of afternoon light.</p>
+        <div class="overlay-actions">
+          <button id="resume-btn" class="primary-btn" type="button">Resume</button>
+          <button id="pause-reset-btn" class="secondary-btn" type="button">Restart Phase 1</button>
+        </div>
+      </div>
+
+      <!-- Phase Complete Overlay -->
+      <div id="complete-overlay" class="overlay-card hidden">
+        <div class="overlay-kicker">Phase 1 Complete</div>
+        <h2>Threshold of the Ancient Kiln</h2>
+        <p class="overlay-desc">
+          You have navigated the abandoned workshop and awakened the kiln entrance with your sun-lantern.
+        </p>
+        <div class="summary-stats">
+          <div class="summary-box">
+            <span class="summary-label">Sun-Glaze Shards</span>
+            <strong id="final-shards">0 / 5</strong>
+          </div>
+          <div class="summary-box">
+            <span class="summary-label">Relics Examined</span>
+            <strong id="final-relics">0 / 3</strong>
+          </div>
+          <div class="summary-box">
+            <span class="summary-label">Time</span>
+            <strong id="final-time">0:00</strong>
+          </div>
+        </div>
+        <div class="overlay-actions">
+          <button id="replay-btn" class="primary-btn" type="button">Replay Phase 1</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="hud-bottom">
+      <span id="status-hint">Controls: A/D or Arrows to move · Space/W/↑ to jump · S/↓ to drop through wood shelves · E to inspect</span>
+      <span id="phase-progress">Progress: <strong id="progress-pct">0%</strong></span>
+    </footer>
+  </div>
+</body>
+</html>
