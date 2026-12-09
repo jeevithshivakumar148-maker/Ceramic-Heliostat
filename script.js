@@ -1104,6 +1104,7 @@
       polarityBlocks,
       polarityLinks: [],
       polarityRepels: [],
+      polarityGuides: [],
       energyBridges: [],
       collectorActive: false,
       tablets,
@@ -1115,7 +1116,278 @@
     };
   }
 
+  function createPhase5Level() {
+    const checkpoints = [
+      { x: 88, y: 468 },
+      { x: 815, y: 468 },
+      { x: 1625, y: 404 },
+      { x: 2315, y: 404 }
+    ];
+
+    const platforms = [
+      // Zone 1 terrace -> Gap 1 (510..765) -> Zone 2 terrace
+      { x: 0, y: 520, w: 510, h: 120, type: "solid", style: "stone" },
+      { x: 765, y: 520, w: 545, h: 120, type: "solid", style: "stone" },
+
+      // Zone 2 elevated step -> Gap 2 (1310..1565) -> Zone 3 terrace
+      { x: 1030, y: 432, w: 120, h: 18, type: "shelf", style: "wood" },
+      { x: 1215, y: 454, w: 95, h: 66, type: "solid", style: "terracotta" },
+      { x: 1565, y: 454, w: 485, h: 186, type: "solid", style: "stone" },
+
+      // Zone 3 upper shelf -> Gap 3A (2050..2300) -> Central Island -> Gap 3B (2380..2630) -> Portal Terrace
+      { x: 1850, y: 364, w: 130, h: 18, type: "shelf", style: "wood" },
+      { x: 2300, y: 454, w: 80, h: 186, type: "solid", style: "pillar" },
+      { x: 2630, y: 454, w: 350, h: 186, type: "solid", style: "stone" },
+
+      // Walls
+      { x: -40, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+      { x: 2964, y: 0, w: 56, h: 620, type: "solid", style: "wall" }
+    ];
+
+    const polarityBlocks = [
+      // Gap 1: Portable Red (+) block & Far Blue (-) bridge anchor
+      {
+        id: "p5_r1",
+        x: 260,
+        y: 480,
+        homeX: 260,
+        homeY: 480,
+        w: 40,
+        h: 40,
+        vx: 0,
+        vy: 0,
+        polarity: "+",
+        portable: true,
+        held: false
+      },
+      {
+        id: "p5_b1",
+        x: 775,
+        y: 478,
+        w: 42,
+        h: 42,
+        polarity: "-",
+        portable: false,
+        fixed: true,
+        bridgeAnchor: true,
+        connected: false,
+        label: "Negative (-) Bridge Anchor"
+      },
+
+      // Gap 2: Portable Blue (-) block & Elevated Red (+) bridge anchor
+      {
+        id: "p5_b2",
+        x: 960,
+        y: 480,
+        homeX: 960,
+        homeY: 480,
+        w: 40,
+        h: 40,
+        vx: 0,
+        vy: 0,
+        polarity: "-",
+        portable: true,
+        held: false
+      },
+      {
+        id: "p5_r2",
+        x: 1572,
+        y: 412,
+        w: 42,
+        h: 42,
+        polarity: "+",
+        portable: false,
+        fixed: true,
+        bridgeAnchor: true,
+        connected: false,
+        unlocksShardId: "p5_s3",
+        label: "Positive (+) Bridge Anchor"
+      },
+
+      // Gap 3: Two Portable Red (+) blocks & Two Blue (-) bridge pylons
+      {
+        id: "p5_r3",
+        x: 1750,
+        y: 414,
+        homeX: 1750,
+        homeY: 414,
+        w: 40,
+        h: 40,
+        vx: 0,
+        vy: 0,
+        polarity: "+",
+        portable: true,
+        held: false
+      },
+      {
+        id: "p5_r4",
+        x: 1895,
+        y: 324,
+        homeX: 1895,
+        homeY: 324,
+        w: 40,
+        h: 40,
+        vx: 0,
+        vy: 0,
+        polarity: "+",
+        portable: true,
+        held: false
+      },
+      {
+        id: "p5_b3",
+        x: 2308,
+        y: 412,
+        w: 42,
+        h: 42,
+        polarity: "-",
+        portable: false,
+        fixed: true,
+        bridgeAnchor: true,
+        connected: false,
+        label: "Central Negative (-) Pylon"
+      },
+      {
+        id: "p5_b4",
+        x: 2635,
+        y: 412,
+        w: 42,
+        h: 42,
+        polarity: "-",
+        portable: false,
+        fixed: true,
+        bridgeAnchor: true,
+        connected: false,
+        unlocksShardId: "p5_s5",
+        label: "Far Negative (-) Pylon"
+      }
+    ];
+
+    const tablets = [
+      {
+        id: "p5_gap1",
+        x: 205,
+        y: 520,
+        tag: "Bridge Craft · Distance",
+        title: "Build Your First Bridge",
+        body: "Push or carry (E) the Red (+) block right to the cliff edge so it pairs with the Blue (-) anchor across the gap."
+      },
+      {
+        id: "p5_gap2",
+        x: 895,
+        y: 520,
+        tag: "Bridge Craft · Elevation",
+        title: "Match the Anchor Height",
+        body: "The next Red (+) anchor sits higher! Carry the Blue (-) block up onto the raised terracotta step to align a level bridge."
+      },
+      {
+        id: "p5_gap3",
+        x: 1690,
+        y: 454,
+        tag: "Bridge Craft · Two-Span Crossing",
+        title: "Span the Double Abyss",
+        body: "Leave one Red (+) block on the left cliff to hold the first bridge open while carrying the second Red (+) block to the central island!"
+      }
+    ];
+
+    const shards = [
+      { id: "p5_s1", x: 635, y: 448, collected: false, locked: false },
+      { id: "p5_s2", x: 1090, y: 386, collected: false, locked: false },
+      { id: "p5_s3", x: 1435, y: 372, collected: false, locked: true },
+      { id: "p5_s4", x: 2175, y: 372, collected: false, locked: false },
+      { id: "p5_s5", x: 2505, y: 372, collected: false, locked: true }
+    ];
+
+    const relics = [
+      {
+        id: "spanRule",
+        x: 410,
+        y: 520,
+        kind: "blueprint",
+        examined: false,
+        title: "Mason's Span Gauge",
+        body: "Magnetic walkways stabilize only when (+) and (-) poles face each other within reach and at matching heights."
+      },
+      {
+        id: "leveling",
+        x: 1135,
+        y: 520,
+        kind: "wheel",
+        examined: false,
+        title: "Elevation Plumb Line",
+        body: "Stepped ledges allow builders to elevate portable lodestones to match upper-tier anchors across wide kiln pits."
+      },
+      {
+        id: "twinSpan",
+        x: 2705,
+        y: 454,
+        kind: "amphorae",
+        examined: false,
+        title: "Kiln Bridge Keystone",
+        body: "Master potters chained multiple (+) and (-) pylons across deep furnace trenches without laying a single timber plank."
+      }
+    ];
+
+    const pots = [
+      { x: 165, y: 520, variant: 0, broken: false },
+      { x: 845, y: 520, variant: 2, broken: false },
+      { x: 1630, y: 454, variant: 1, broken: false },
+      { x: 2745, y: 454, variant: 0, broken: false }
+    ];
+
+    const sunbeams = [
+      { x: 240, w: 145, skew: 120, alpha: 0.1 },
+      { x: 1220, w: 170, skew: 105, alpha: 0.11 },
+      { x: 2230, w: 190, skew: 115, alpha: 0.1 }
+    ];
+
+    const lanterns = [
+      { x: 350, y: 105, len: 76 },
+      { x: 960, y: 95, len: 82 },
+      { x: 1850, y: 100, len: 78 },
+      { x: 2480, y: 98, len: 80 }
+    ];
+
+    return {
+      phase: 5,
+      title: "Phase 5 — Build the First Bridge",
+      startHeading: "Build the First Bridge",
+      startDesc:
+        "Deep kiln trenches divide the foundry. Position opposite polarity blocks at the right distance and elevation to weave stable bridges across the gaps.",
+      completeKicker: "Level 1 · Phase 5 Complete",
+      completeHeading: "First Bridge Forged",
+      completeDesc:
+        "You positioned opposing (+) and (-) lodestones to span every trench and reached the inner Kiln Sanctuary!",
+      width: 2980,
+      height: 620,
+      spawn: { x: 88, y: 468 },
+      activeSpawn: { x: 88, y: 468 },
+      checkpoints,
+      goal: { x: 2800, y: 306, w: 96, h: 148 },
+      platforms,
+      gates: [],
+      lifts: [],
+      mirrors: [],
+      skylights: [],
+      receptors: [],
+      braziers: [],
+      polarityBlocks,
+      polarityLinks: [],
+      polarityRepels: [],
+      polarityGuides: [],
+      energyBridges: [],
+      allowFreeBridges: true,
+      collectorActive: false,
+      tablets,
+      shards,
+      relics,
+      pots,
+      sunbeams,
+      lanterns
+    };
+  }
+
   function createLevel(phase) {
+    if (phase === 5) return createPhase5Level();
     if (phase === 4) return createPhase4Level();
     if (phase === 3) return createPhase3Level();
     if (phase === 2) return createPhase2Level();
@@ -1455,6 +1727,14 @@
           }
         }
       }
+
+      if (b.y > level.height + 60 && b.homeX !== undefined) {
+        b.x = b.homeX;
+        b.y = b.homeY;
+        b.vx = 0;
+        b.vy = 0;
+        particles.emitDust(b.x + b.w * 0.5, b.y + b.h, 10, 1.0);
+      }
     }
 
     // 2. Evaluate opposite-polarity connections & same-polarity repulsion
@@ -1463,6 +1743,7 @@
 
     level.polarityLinks = [];
     level.polarityRepels = [];
+    level.polarityGuides = [];
     level.energyBridges = [];
 
     for (let i = 0; i < blocks.length; i++) {
@@ -1477,9 +1758,16 @@
         const dist = Math.hypot(bx - ax, by - ay);
 
         if (a.polarity !== b.polarity) {
-          const isBridgePair = Boolean(a.bridgeAnchor || b.bridgeAnchor);
-          const maxRange = isBridgePair ? 295 : 145;
-          if (dist <= maxRange && Math.abs(by - ay) < 95) {
+          const isBridgePair = Boolean(a.bridgeAnchor || b.bridgeAnchor || level.allowFreeBridges);
+          const maxRange = isBridgePair ? 335 : 145;
+          const maxHeightDiff = isBridgePair ? 44 : 95;
+
+          if (dist <= maxRange && Math.abs(by - ay) <= maxHeightDiff) {
+            // Portable bridge pairs stabilize once placed (not while held in midair)
+            if (isBridgePair && (a.held || b.held)) {
+              level.polarityGuides.push({ a, b, reason: "Drop [E] to stabilize bridge" });
+              continue;
+            }
             a.connected = true;
             b.connected = true;
             level.polarityLinks.push({ a, b, isBridge: isBridgePair });
@@ -1488,7 +1776,7 @@
               const leftX = Math.min(ax, bx) + 12;
               const rightX = Math.max(ax, bx) - 12;
               const bridgeY = Math.max(a.y, b.y) + 8;
-              if (rightX - leftX > 24) {
+              if (rightX - leftX > 36) {
                 level.energyBridges.push({
                   x: leftX,
                   y: bridgeY,
@@ -1499,6 +1787,9 @@
                 });
               }
             }
+          } else if (isBridgePair && dist <= 450) {
+            const reason = Math.abs(by - ay) > maxHeightDiff ? "Align height!" : "Move closer to bridge";
+            level.polarityGuides.push({ a, b, reason });
           }
         } else if (dist <= 92 && !a.held && !b.held && (a.portable || b.portable)) {
           level.polarityRepels.push({ a, b });
@@ -1752,7 +2043,19 @@
       this.scarfWave += dt * (3 + Math.abs(this.vx) * 0.03);
       this.lanternPulse += dt * 3.2;
 
+      if (level.checkpoints && this.onGround) {
+        for (const cp of level.checkpoints) {
+          if (this.x >= cp.x - 20 && cp.x > (level.activeSpawn ? level.activeSpawn.x : this.spawnX)) {
+            level.activeSpawn = { x: cp.x, y: cp.y };
+          }
+        }
+      }
+
       if (this.y > level.height + 120) {
+        if (level.activeSpawn) {
+          this.spawnX = level.activeSpawn.x;
+          this.spawnY = level.activeSpawn.y;
+        }
         this.reset();
         particles.emitDust(this.cx, this.y + this.h, 12, 1.2);
       }
@@ -2157,6 +2460,38 @@
 
     drawPolaritySystem(ctx, level, nearBlock, heldBlock, time) {
       if (!level.polarityBlocks || level.polarityBlocks.length === 0) return;
+
+      // Faint dotted alignment guides when positioning bridge blocks
+      if (level.polarityGuides) {
+        for (const g of level.polarityGuides) {
+          const ax = g.a.x + g.a.w * 0.5;
+          const ay = g.a.y + g.a.h * 0.5;
+          const bx = g.b.x + g.b.w * 0.5;
+          const by = g.b.y + g.b.h * 0.5;
+          const mx = (ax + bx) * 0.5;
+          const my = Math.min(ay, by) - 18;
+
+          ctx.save();
+          ctx.strokeStyle = "rgba(245, 194, 107, 0.45)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(bx, by);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = "rgba(24, 16, 12, 0.85)";
+          ctx.beginPath();
+          ctx.roundRect(mx - 68, my - 11, 136, 20, 5);
+          ctx.fill();
+          ctx.fillStyle = "#f5c26b";
+          ctx.font = "bold 10px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(g.reason, mx, my + 2.5);
+          ctx.restore();
+        }
+      }
 
       for (const link of level.polarityLinks) {
         const ax = link.a.x + link.a.w * 0.5;
@@ -2753,6 +3088,7 @@
   const selectP2Btn = document.getElementById("select-p2-btn");
   const selectP3Btn = document.getElementById("select-p3-btn");
   const selectP4Btn = document.getElementById("select-p4-btn");
+  const selectP5Btn = document.getElementById("select-p5-btn");
 
   const startOverlay = document.getElementById("start-overlay");
   const startHeadingEl = document.getElementById("start-heading");
@@ -2768,6 +3104,7 @@
   const startP2Btn = document.getElementById("start-p2-btn");
   const startP3Btn = document.getElementById("start-p3-btn");
   const startP4Btn = document.getElementById("start-p4-btn");
+  const startP5Btn = document.getElementById("start-p5-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const pauseResetBtn = document.getElementById("pause-reset-btn");
   const nextPhaseBtn = document.getElementById("next-phase-btn");
@@ -2853,6 +3190,7 @@
     selectP2Btn.classList.toggle("active", currentPhase === 2);
     selectP3Btn.classList.toggle("active", currentPhase === 3);
     selectP4Btn.classList.toggle("active", currentPhase === 4);
+    selectP5Btn.classList.toggle("active", currentPhase === 5);
 
     startHeadingEl.textContent = level.startHeading;
     startDescEl.textContent = level.startDesc;
@@ -2860,6 +3198,7 @@
     startP2Btn.classList.toggle("hidden", currentPhase === 2);
     startP3Btn.classList.toggle("hidden", currentPhase === 3);
     startP4Btn.classList.toggle("hidden", currentPhase === 4);
+    startP5Btn.classList.toggle("hidden", currentPhase === 5);
   }
 
   function updateHud() {
@@ -2940,7 +3279,7 @@
     finalRelicsEl.textContent = `${examined} / ${level.relics.length}`;
     finalTimeEl.textContent = formatTime(runElapsed);
 
-    if (currentPhase < 4) {
+    if (currentPhase < 5) {
       nextPhaseBtn.textContent = `Continue to Phase ${currentPhase + 1}`;
       nextPhaseBtn.classList.remove("hidden");
     } else {
@@ -3010,15 +3349,17 @@
   selectP2Btn.addEventListener("click", () => loadPhase(2, true));
   selectP3Btn.addEventListener("click", () => loadPhase(3, true));
   selectP4Btn.addEventListener("click", () => loadPhase(4, true));
+  selectP5Btn.addEventListener("click", () => loadPhase(5, true));
 
   startBtn.addEventListener("click", () => beginGame(currentPhase));
   startP2Btn.addEventListener("click", () => beginGame(2));
   startP3Btn.addEventListener("click", () => beginGame(3));
   startP4Btn.addEventListener("click", () => beginGame(4));
+  startP5Btn.addEventListener("click", () => beginGame(5));
   resumeBtn.addEventListener("click", togglePause);
   pauseResetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 4) loadPhase(currentPhase + 1, true);
+    if (currentPhase < 5) loadPhase(currentPhase + 1, true);
   });
   replayBtn.addEventListener("click", () => loadPhase(currentPhase, true));
   resetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
