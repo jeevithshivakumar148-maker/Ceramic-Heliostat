@@ -1386,7 +1386,371 @@
     };
   }
 
+  function createPhase6Level() {
+    const checkpoints = [
+      { x: 88, y: 468 },
+      { x: 960, y: 468 },
+      { x: 1840, y: 404 }
+    ];
+
+    const gates = [
+      { id: "gateShutter", x: 2585, y: 250, w: 26, h: 204, open: false, slide: 0 },
+      { id: "gateKiln6", x: 2855, y: 306, w: 30, h: 148, open: false, slide: 0 }
+    ];
+
+    const platforms = [
+      // Act I Terrace -> Trench 1 (640..900) -> Mirror Hall (900..1530) -> Trench 2 (1530..1790) -> Kiln Sanctuary (1790..3150)
+      { x: 0, y: 520, w: 640, h: 120, type: "solid", style: "stone" },
+      { x: 900, y: 520, w: 535, h: 120, type: "solid", style: "stone" },
+      { x: 1435, y: 454, w: 95, h: 66, type: "solid", style: "terracotta" },
+      { x: 1790, y: 454, w: 1360, h: 186, type: "solid", style: "stone" },
+
+      // Walls
+      { x: -40, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+      { x: 3134, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+
+      // Act II shelves (Mirror Hall)
+      { x: 910, y: 410, w: 110, h: 18, type: "shelf", style: "wood" },
+      { x: 1310, y: 432, w: 90, h: 18, type: "shelf", style: "wood" },
+
+      // Act III shelves & Upper Mirror #2 Balcony (ends at x=2065 so downward-right beam clears)
+      { x: 1825, y: 372, w: 105, h: 18, type: "shelf", style: "wood" },
+      { x: 1855, y: 292, w: 95, h: 18, type: "shelf", style: "wood" },
+      { x: 1945, y: 256, w: 120, h: 22, type: "solid", style: "terracotta" },
+
+      // Protective Shutter Gate blocking sunlight to the Kiln Collector until unlocked
+      { x: 2575, y: 46, w: 46, h: 204, type: "solid", style: "stone" },
+      { x: 2585, y: 250, w: 26, h: 204, type: "solid", style: "gate", gateId: "gateShutter" },
+
+      // Final Kiln Sanctuary Gate
+      { x: 2840, y: 46, w: 60, h: 260, type: "solid", style: "stone" },
+      { x: 2855, y: 306, w: 30, h: 148, type: "solid", style: "gate", gateId: "gateKiln6" }
+    ];
+
+    const mirrors = [
+      {
+        id: "p6_m1",
+        x: 1120,
+        baseY: 520,
+        pivotY: 484,
+        radius: 34,
+        angle: 0.0,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        label: "Mirror Hall Heliostat #1"
+      },
+      {
+        id: "p6_m2",
+        x: 2020,
+        baseY: 256,
+        pivotY: 220,
+        radius: 34,
+        angle: 0.25,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        label: "Sanctuary Upper Mirror #2"
+      },
+      {
+        id: "p6_m3",
+        x: 2335,
+        baseY: 454,
+        pivotY: 418,
+        radius: 34,
+        angle: -0.25,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        label: "Kiln Focus Mirror #3"
+      }
+    ];
+
+    const skylights = [
+      { id: "p6_sky1", originX: 1120, originY: 46, dx: 0, dy: 1, segments: [] },
+      { id: "p6_sky2", originX: 2020, originY: 46, dx: 0, dy: 1, segments: [] }
+    ];
+
+    const receptors = [
+      {
+        id: "recBloom6",
+        x: 965,
+        y: 310,
+        radius: 22,
+        charge: 0,
+        activated: false,
+        lit: false,
+        unlocksShardId: "p6_s2",
+        conduitPoints: [
+          [965, 310],
+          [965, 366]
+        ],
+        label: "Sun-Bloom Cage"
+      },
+      {
+        id: "recUnlockB2",
+        x: 1345,
+        y: 405,
+        radius: 23,
+        charge: 0,
+        activated: false,
+        lit: false,
+        unlocksBlockId: "p6_b2",
+        conduitPoints: [
+          [1345, 405],
+          [1415, 405],
+          [1465, 434]
+        ],
+        label: "Bridge Block Seal"
+      },
+      {
+        id: "recKiln6",
+        x: 2690,
+        y: 310,
+        radius: 34,
+        kind: "collector",
+        charge: 0,
+        activated: false,
+        lit: false,
+        isCollector: true,
+        opensGateId: "gateKiln6",
+        conduitPoints: [
+          [2690, 310],
+          [2690, 420],
+          [2855, 380]
+        ],
+        label: "First Ancient Kiln Collector"
+      }
+    ];
+
+    const polarityBlocks = [
+      // Bridge 1 across Trench 1 (640..900)
+      {
+        id: "p6_r1",
+        x: 340,
+        y: 480,
+        homeX: 340,
+        homeY: 480,
+        w: 40,
+        h: 40,
+        vx: 0,
+        vy: 0,
+        polarity: "+",
+        portable: true,
+        held: false
+      },
+      {
+        id: "p6_b1",
+        x: 910,
+        y: 478,
+        w: 42,
+        h: 42,
+        polarity: "-",
+        portable: false,
+        fixed: true,
+        bridgeAnchor: true,
+        connected: false,
+        label: "Negative (-) Bridge Anchor"
+      },
+
+      // Bridge 2 across Trench 2 (1530..1790) — p6_b2 begins sealed until Mirror #1 charges recUnlockB2
+      {
+        id: "p6_b2",
+        x: 1445,
+        y: 414,
+        homeX: 1445,
+        homeY: 414,
+        w: 40,
+        h: 40,
+        vx: 0,
+        vy: 0,
+        polarity: "-",
+        portable: true,
+        locked: true,
+        held: false
+      },
+      {
+        id: "p6_r2",
+        x: 1798,
+        y: 412,
+        w: 42,
+        h: 42,
+        polarity: "+",
+        portable: false,
+        fixed: true,
+        bridgeAnchor: true,
+        connected: false,
+        unlocksShardId: "p6_s3",
+        label: "Positive (+) Bridge Anchor"
+      },
+
+      // Act III Kiln Shutter Polarity Lock (opens gateShutter so Mirror #3's beam reaches the Kiln Collector)
+      {
+        id: "p6_r3",
+        x: 1960,
+        y: 216,
+        homeX: 1960,
+        homeY: 216,
+        w: 40,
+        h: 40,
+        vx: 0,
+        vy: 0,
+        polarity: "+",
+        portable: true,
+        held: false
+      },
+      {
+        id: "sockShutter6",
+        x: 2475,
+        y: 412,
+        w: 42,
+        h: 42,
+        polarity: "-",
+        portable: false,
+        fixed: true,
+        connected: false,
+        opensGateId: "gateShutter",
+        conduitPoints: [
+          [2496, 433],
+          [2585, 433],
+          [2585, 360]
+        ],
+        label: "Kiln Shutter (-) Socket"
+      }
+    ];
+
+    const braziers = [
+      { x: 2210, y: 454 },
+      { x: 2420, y: 454 },
+      { x: 2635, y: 454 },
+      { x: 2810, y: 454 }
+    ];
+
+    const tablets = [
+      {
+        id: "p6_act1",
+        x: 225,
+        y: 520,
+        tag: "Finale · Polarity Bridge",
+        title: "Cross Into the Mirror Hall",
+        body: "Position the Red (+) block at the cliff edge opposite the Blue (-) anchor to forge your bridge across Trench 1."
+      },
+      {
+        id: "p6_act2",
+        x: 1030,
+        y: 520,
+        tag: "Finale · Mirror Alignment",
+        title: "Unseal the Bridge Block",
+        body: "Rotate Mirror #1 with E to hit the Bridge Block Seal ahead—freeing the Blue (-) block needed to span Trench 2!"
+      },
+      {
+        id: "p6_act3",
+        x: 1915,
+        y: 454,
+        tag: "Finale · The First Kiln",
+        title: "Unite Mirrors, Polarity & Collector",
+        body: "Carry the Red (+) block from the upper balcony to open the Kiln Shutter, then align Mirror #2 onto Mirror #3 to ignite the Ancient Kiln!"
+      }
+    ];
+
+    const shards = [
+      { id: "p6_s1", x: 770, y: 446, collected: false, locked: false },
+      { id: "p6_s2", x: 965, y: 366, collected: false, locked: true },
+      { id: "p6_s3", x: 1660, y: 374, collected: false, locked: true },
+      { id: "p6_s4", x: 1900, y: 244, collected: false, locked: false },
+      { id: "p6_s5", x: 2770, y: 396, collected: false, locked: false }
+    ];
+
+    const relics = [
+      {
+        id: "ignitionManual",
+        x: 1245,
+        y: 520,
+        kind: "blueprint",
+        examined: false,
+        title: "First Kiln Ignition Manual",
+        body: "Three disciplines awaken the kiln: polarity spans the chasms, bronze mirrors bend desert fire, and the ceramic collector stores its blaze."
+      },
+      {
+        id: "shutterLatch",
+        x: 2150,
+        y: 454,
+        kind: "wheel",
+        examined: false,
+        title: "Thermal Shutter Counterweight",
+        body: "A copper-lined blast shield guards the kiln core until opposing (+) and (-) lodestones complete the floor circuit."
+      },
+      {
+        id: "ancientKilnPlaque",
+        x: 2905,
+        y: 454,
+        kind: "amphorae",
+        examined: false,
+        title: "Heart of the First Kiln",
+        body: "Once dormant for centuries, its ceramic dome now glows at smelting heat—ready for the next tier of the Heliostat Temple."
+      }
+    ];
+
+    const pots = [
+      { x: 175, y: 520, variant: 1, broken: false },
+      { x: 560, y: 520, variant: 0, broken: false },
+      { x: 1190, y: 520, variant: 2, broken: false },
+      { x: 2265, y: 454, variant: 0, broken: false },
+      { x: 2895, y: 454, variant: 1, broken: false }
+    ];
+
+    const sunbeams = [
+      { x: 310, w: 145, skew: 120, alpha: 0.1 },
+      { x: 1055, w: 130, skew: 0, alpha: 0.1 },
+      { x: 1955, w: 130, skew: 0, alpha: 0.1 },
+      { x: 2630, w: 170, skew: 80, alpha: 0.1 }
+    ];
+
+    const lanterns = [
+      { x: 440, y: 105, len: 78 },
+      { x: 1270, y: 95, len: 82 },
+      { x: 1790, y: 102, len: 76 },
+      { x: 2440, y: 98, len: 80 }
+    ];
+
+    return {
+      phase: 6,
+      title: "Phase 6 — The First Kiln Activation",
+      startHeading: "The First Kiln Activation",
+      startDesc:
+        "Put every skill together: forge polarity bridges across the foundry trenches, align bronze mirrors, open the kiln shutter, and ignite the First Ancient Kiln.",
+      completeKicker: "Level 1 Complete!",
+      completeHeading: "First Ancient Kiln Activated",
+      completeDesc:
+        "Polarity bridges span the chasms, sunlight blazes through the ceramic collector, and the First Ancient Kiln roars back to life!",
+      width: 3150,
+      height: 620,
+      spawn: { x: 88, y: 468 },
+      activeSpawn: { x: 88, y: 468 },
+      checkpoints,
+      goal: { x: 2945, y: 306, w: 96, h: 148 },
+      kilnDome: { x: 2625, y: 235, w: 170, h: 219 },
+      platforms,
+      gates,
+      lifts: [],
+      mirrors,
+      skylights,
+      receptors,
+      braziers,
+      polarityBlocks,
+      polarityLinks: [],
+      polarityRepels: [],
+      polarityGuides: [],
+      energyBridges: [],
+      collectorActive: false,
+      tablets,
+      shards,
+      relics,
+      pots,
+      sunbeams,
+      lanterns
+    };
+  }
+
   function createLevel(phase) {
+    if (phase === 6) return createPhase6Level();
     if (phase === 5) return createPhase5Level();
     if (phase === 4) return createPhase4Level();
     if (phase === 3) return createPhase3Level();
@@ -1633,6 +1997,13 @@
               particles.emitBurst(shard.x, shard.y, "#6ce5e8", 16);
             }
           }
+          if (rec.unlocksBlockId && level.polarityBlocks) {
+            const blk = level.polarityBlocks.find((b) => b.id === rec.unlocksBlockId);
+            if (blk && blk.locked) {
+              blk.locked = false;
+              particles.emitBurst(blk.x + blk.w * 0.5, blk.y + blk.h * 0.5, "#80bfff", 18);
+            }
+          }
         }
       } else {
         rec.charge = Math.max(0, rec.charge - dt * 1.05);
@@ -1667,7 +2038,7 @@
 
     // 1. Update portable block physics & pushing
     for (const b of blocks) {
-      if (!b.portable) continue;
+      if (!b.portable || b.locked) continue;
 
       if (b.held) {
         b.x = Math.max(16, Math.min(level.width - b.w - 16, player.cx + player.facing * 20 - b.w * 0.5));
@@ -1751,6 +2122,7 @@
         const a = blocks[i];
         const b = blocks[j];
         if (a.fixed && b.fixed) continue;
+        if (a.locked || b.locked) continue;
         const ax = a.x + a.w * 0.5;
         const ay = a.y + a.h * 0.5;
         const bx = b.x + b.w * 0.5;
@@ -2184,6 +2556,7 @@
 
       this.drawWorkshopArchitecture(ctx, level);
       this.drawSunbeams(ctx, level.sunbeams, time);
+      this.drawKilnDome(ctx, level.kilnDome, level.collectorActive, time);
       this.drawBraziers(ctx, level.braziers, level.collectorActive, time);
       this.drawConduits(ctx, level.receptors, time, level.polarityBlocks);
       this.drawPlatforms(ctx, level.platforms, level.gates, level.lifts, level.energyBridges, time);
@@ -2205,7 +2578,7 @@
 
     drawBackdrop(ctx, cameraX, time, level) {
       const sky = ctx.createLinearGradient(0, 0, 0, this.height);
-      if (level.phase === 3) {
+      if (level.phase === 3 || level.phase === 6) {
         sky.addColorStop(0, level.collectorActive ? "#382114" : "#221612");
         sky.addColorStop(0.55, level.collectorActive ? "#4c2b18" : "#2d1d17");
         sky.addColorStop(1, "#180f0b");
@@ -2222,7 +2595,8 @@
       ctx.fillRect(0, 0, this.width, this.height);
 
       const p1 = -(cameraX * 0.16) % 600;
-      ctx.fillStyle = level.phase === 3 ? "#3e2418" : level.phase === 2 ? "#593523" : "#4d2f20";
+      ctx.fillStyle =
+        level.phase === 3 || level.phase === 6 ? "#3e2418" : level.phase === 2 ? "#593523" : "#4d2f20";
       for (let i = -1; i < 4; i++) {
         const bx = p1 + i * 600;
         ctx.beginPath();
@@ -2295,6 +2669,61 @@
         ctx.lineTo(b.x + b.w + b.skew, 540);
         ctx.lineTo(b.x + b.skew, 540);
         ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    drawKilnDome(ctx, dome, active, time) {
+      if (!dome) return;
+      const cx = dome.x + dome.w * 0.5;
+      const bottom = dome.y + dome.h;
+
+      // Twin kiln chimneys
+      ctx.fillStyle = "#4d2a1c";
+      ctx.fillRect(dome.x + 24, dome.y - 44, 24, 65);
+      ctx.fillRect(dome.x + dome.w - 48, dome.y - 44, 24, 65);
+      ctx.fillStyle = "#7a442d";
+      ctx.fillRect(dome.x + 20, dome.y - 50, 32, 8);
+      ctx.fillRect(dome.x + dome.w - 52, dome.y - 50, 32, 8);
+
+      // Beehive terracotta dome body
+      ctx.fillStyle = active ? "#7d3d24" : "#523224";
+      ctx.beginPath();
+      ctx.roundRect(dome.x, dome.y, dome.w, dome.h, [80, 80, 0, 0]);
+      ctx.fill();
+
+      ctx.strokeStyle = active ? "#f5c26b" : "#78513c";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Inner furnace hearth arch
+      const hearthW = 72;
+      const hearthH = 74;
+      ctx.fillStyle = "#1b0e09";
+      ctx.beginPath();
+      ctx.roundRect(cx - hearthW * 0.5, bottom - hearthH, hearthW, hearthH, [36, 36, 0, 0]);
+      ctx.fill();
+
+      if (active) {
+        const flick = Math.sin(time * 10) * 4;
+        const glow = ctx.createRadialGradient(cx, bottom - 28, 6, cx, bottom - 28, 95);
+        glow.addColorStop(0, "rgba(255, 200, 90, 0.72)");
+        glow.addColorStop(1, "rgba(255, 110, 35, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, bottom - 28, 95, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ff8c2b";
+        ctx.beginPath();
+        ctx.moveTo(cx - 24, bottom);
+        ctx.quadraticCurveTo(cx + flick, bottom - 68, cx + 24, bottom);
+        ctx.fill();
+
+        ctx.fillStyle = "#ffe680";
+        ctx.beginPath();
+        ctx.moveTo(cx - 12, bottom);
+        ctx.quadraticCurveTo(cx - flick * 0.6, bottom - 46, cx + 12, bottom);
         ctx.fill();
       }
     }
@@ -2594,9 +3023,17 @@
           ctx.lineTo(cx, cy + 8);
         }
         ctx.stroke();
+
+        if (b.locked) {
+          ctx.strokeStyle = "#f5c26b";
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([4, 3]);
+          ctx.strokeRect(b.x - 5, b.y - 5, b.w + 10, b.h + 10);
+          ctx.setLineDash([]);
+        }
         ctx.restore();
 
-        if (b.portable && !b.held && nearBlock && nearBlock.id === b.id && !heldBlock) {
+        if (b.portable && !b.locked && !b.held && nearBlock && nearBlock.id === b.id && !heldBlock) {
           const py = b.y - 18 + Math.sin(time * 4) * 2.5;
           ctx.fillStyle = "rgba(24, 16, 12, 0.92)";
           ctx.strokeStyle = brightColor;
@@ -3089,6 +3526,7 @@
   const selectP3Btn = document.getElementById("select-p3-btn");
   const selectP4Btn = document.getElementById("select-p4-btn");
   const selectP5Btn = document.getElementById("select-p5-btn");
+  const selectP6Btn = document.getElementById("select-p6-btn");
 
   const startOverlay = document.getElementById("start-overlay");
   const startHeadingEl = document.getElementById("start-heading");
@@ -3105,6 +3543,7 @@
   const startP3Btn = document.getElementById("start-p3-btn");
   const startP4Btn = document.getElementById("start-p4-btn");
   const startP5Btn = document.getElementById("start-p5-btn");
+  const startP6Btn = document.getElementById("start-p6-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const pauseResetBtn = document.getElementById("pause-reset-btn");
   const nextPhaseBtn = document.getElementById("next-phase-btn");
@@ -3191,6 +3630,7 @@
     selectP3Btn.classList.toggle("active", currentPhase === 3);
     selectP4Btn.classList.toggle("active", currentPhase === 4);
     selectP5Btn.classList.toggle("active", currentPhase === 5);
+    selectP6Btn.classList.toggle("active", currentPhase === 6);
 
     startHeadingEl.textContent = level.startHeading;
     startDescEl.textContent = level.startDesc;
@@ -3199,6 +3639,7 @@
     startP3Btn.classList.toggle("hidden", currentPhase === 3);
     startP4Btn.classList.toggle("hidden", currentPhase === 4);
     startP5Btn.classList.toggle("hidden", currentPhase === 5);
+    startP6Btn.classList.toggle("hidden", currentPhase === 6);
   }
 
   function updateHud() {
@@ -3279,7 +3720,7 @@
     finalRelicsEl.textContent = `${examined} / ${level.relics.length}`;
     finalTimeEl.textContent = formatTime(runElapsed);
 
-    if (currentPhase < 5) {
+    if (currentPhase < 6) {
       nextPhaseBtn.textContent = `Continue to Phase ${currentPhase + 1}`;
       nextPhaseBtn.classList.remove("hidden");
     } else {
@@ -3350,16 +3791,18 @@
   selectP3Btn.addEventListener("click", () => loadPhase(3, true));
   selectP4Btn.addEventListener("click", () => loadPhase(4, true));
   selectP5Btn.addEventListener("click", () => loadPhase(5, true));
+  selectP6Btn.addEventListener("click", () => loadPhase(6, true));
 
   startBtn.addEventListener("click", () => beginGame(currentPhase));
   startP2Btn.addEventListener("click", () => beginGame(2));
   startP3Btn.addEventListener("click", () => beginGame(3));
   startP4Btn.addEventListener("click", () => beginGame(4));
   startP5Btn.addEventListener("click", () => beginGame(5));
+  startP6Btn.addEventListener("click", () => beginGame(6));
   resumeBtn.addEventListener("click", togglePause);
   pauseResetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 5) loadPhase(currentPhase + 1, true);
+    if (currentPhase < 6) loadPhase(currentPhase + 1, true);
   });
   replayBtn.addEventListener("click", () => loadPhase(currentPhase, true));
   resetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
@@ -3401,7 +3844,7 @@
     let closest = null;
     let bestDist = 66;
     for (const b of level.polarityBlocks) {
-      if (!b.portable || b.held) continue;
+      if (!b.portable || b.held || b.locked) continue;
       const d = Math.hypot(player.cx - (b.x + b.w * 0.5), player.cy - (b.y + b.h * 0.5));
       if (d < bestDist) {
         bestDist = d;
@@ -3464,10 +3907,12 @@
     if (level.skylights.length > 0) {
       updateSunOptics(dt, level, audio, particles, () => {
         showLore(
-          "Kiln System Awakened",
-          "First Solar Collector Activated",
-          "Focused sunlight fills the copper conduits—the kiln braziers ignite and the inner furnace gate unseals!",
-          6.0
+          level.phase === 6 ? "First Kiln Ignited!" : "Kiln System Awakened",
+          level.phase === 6 ? "Ancient Kiln Activated" : "First Solar Collector Activated",
+          level.phase === 6
+            ? "Sunlight pours into the ceramic kiln dome—its furnace roars to life and the sanctuary gate unseals!"
+            : "Focused sunlight fills the copper conduits—the kiln braziers ignite and the inner furnace gate unseals!",
+          6.5
         );
       });
     }
