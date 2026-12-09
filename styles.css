@@ -85,6 +85,41 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.phase-switcher {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 245, 232, 0.05);
+  border: 1px solid rgba(255, 245, 232, 0.12);
+  gap: 3px;
+}
+
+.phase-tab {
+  border: none;
+  background: transparent;
+  color: var(--sand-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.phase-tab:hover {
+  color: var(--sand-light);
+}
+
+.phase-tab.active {
+  background: rgba(245, 194, 107, 0.22);
+  color: var(--sun-gold);
+}
+
+.hidden {
+  display: none !important;
 }
 
 .stat-chip {

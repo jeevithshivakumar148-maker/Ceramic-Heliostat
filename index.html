@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ceramic Heliostat — Level 1: Enter the Ancient Workshop</title>
+  <title>Ceramic Heliostat — Level 1: Introduction to the Ancient Kiln</title>
   <link rel="stylesheet" href="styles.css" />
   <script defer src="script.js"></script>
 </head>
@@ -14,16 +14,20 @@
         <span class="tier-pill">Beginner</span>
         <div class="level-titles">
           <span class="level-name">Level 1 · Introduction to the Ancient Kiln</span>
-          <h1 class="phase-name">Phase 1 — Enter the Ancient Workshop</h1>
+          <h1 id="phase-title" class="phase-name">Phase 1 — Enter the Ancient Workshop</h1>
         </div>
       </div>
 
       <div class="hud-stats">
+        <div class="phase-switcher" role="group" aria-label="Select Phase">
+          <button id="select-p1-btn" class="phase-tab active" type="button">Phase 1</button>
+          <button id="select-p2-btn" class="phase-tab" type="button">Phase 2</button>
+        </div>
         <div class="stat-chip" title="Sun-Glaze Shards Collected">
           <span class="stat-icon shard-icon" aria-hidden="true">◆</span>
           <span id="shard-count">0 / 5</span>
         </div>
-        <div class="stat-chip" title="Workshop Relics Examined">
+        <div class="stat-chip" title="Relics Examined">
           <span class="stat-icon relic-icon" aria-hidden="true">☀</span>
           <span id="relic-count">0 / 3</span>
         </div>
@@ -49,17 +53,20 @@
       <!-- Start Overlay -->
       <div id="start-overlay" class="overlay-card">
         <div class="overlay-kicker">Ceramic Heliostat · Level 1</div>
-        <h2>Enter the Ancient Workshop</h2>
-        <p class="overlay-desc">
+        <h2 id="start-heading">Enter the Ancient Workshop</h2>
+        <p id="start-desc" class="overlay-desc">
           Step inside the sun-bleached ruins of the forgotten pottery guild. Learn your footing across weathered drying shelves, examine dusty relics, and reach the sealed threshold of the Ancient Kiln.
         </p>
         <div class="controls-grid">
           <div class="control-item"><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd><span>Move</span></div>
           <div class="control-item"><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd><span>Jump (Hold for higher)</span></div>
           <div class="control-item"><kbd>S</kbd> / <kbd>↓</kbd><span>Drop through shelf</span></div>
-          <div class="control-item"><kbd>E</kbd><span>Inspect relic</span></div>
+          <div class="control-item"><kbd>E</kbd> / <kbd>Q</kbd><span>Inspect relic / Rotate mirror</span></div>
         </div>
-        <button id="start-btn" class="primary-btn" type="button">Begin Exploration</button>
+        <div class="overlay-actions">
+          <button id="start-btn" class="primary-btn" type="button">Begin Phase 1</button>
+          <button id="start-p2-btn" class="secondary-btn" type="button">Jump to Phase 2: Sun Mirror</button>
+        </div>
       </div>
 
       <!-- Pause Overlay -->
@@ -69,15 +76,15 @@
         <p class="overlay-desc">Dust settles softly in the beams of afternoon light.</p>
         <div class="overlay-actions">
           <button id="resume-btn" class="primary-btn" type="button">Resume</button>
-          <button id="pause-reset-btn" class="secondary-btn" type="button">Restart Phase 1</button>
+          <button id="pause-reset-btn" class="secondary-btn" type="button">Restart Phase</button>
         </div>
       </div>
 
       <!-- Phase Complete Overlay -->
       <div id="complete-overlay" class="overlay-card hidden">
-        <div class="overlay-kicker">Phase 1 Complete</div>
-        <h2>Threshold of the Ancient Kiln</h2>
-        <p class="overlay-desc">
+        <div id="complete-kicker" class="overlay-kicker">Phase 1 Complete</div>
+        <h2 id="complete-heading">Threshold of the Ancient Kiln</h2>
+        <p id="complete-desc" class="overlay-desc">
           You have navigated the abandoned workshop and awakened the kiln entrance with your sun-lantern.
         </p>
         <div class="summary-stats">
@@ -95,13 +102,14 @@
           </div>
         </div>
         <div class="overlay-actions">
-          <button id="replay-btn" class="primary-btn" type="button">Replay Phase 1</button>
+          <button id="next-phase-btn" class="primary-btn" type="button">Continue to Phase 2</button>
+          <button id="replay-btn" class="secondary-btn" type="button">Replay Phase</button>
         </div>
       </div>
     </main>
 
     <footer class="hud-bottom">
-      <span id="status-hint">Controls: A/D or Arrows to move · Space/W/↑ to jump · S/↓ to drop through wood shelves · E to inspect</span>
+      <span id="status-hint">Controls: A/D or Arrows to move · Space/W/↑ to jump · S/↓ to drop · E to inspect · Q/E to rotate bronze mirrors</span>
       <span id="phase-progress">Progress: <strong id="progress-pct">0%</strong></span>
     </footer>
   </div>

@@ -6,6 +6,7 @@
       this.ctx = null;
       this.muted = false;
       this.stepCooldown = 0;
+      this.mirrorCooldown = 0;
     }
 
     ensureContext() {
@@ -51,6 +52,11 @@
       osc.stop(now + duration + 0.02);
     }
 
+    tick(dt) {
+      if (this.stepCooldown > 0) this.stepCooldown = Math.max(0, this.stepCooldown - dt);
+      if (this.mirrorCooldown > 0) this.mirrorCooldown = Math.max(0, this.mirrorCooldown - dt);
+    }
+
     playStep() {
       if (this.stepCooldown > 0) return;
       this.stepCooldown = 0.24;
@@ -58,8 +64,10 @@
       this.playTone({ freq: jitter, endFreq: 65, duration: 0.055, type: "triangle", gain: 0.035 });
     }
 
-    tick(dt) {
-      if (this.stepCooldown > 0) this.stepCooldown = Math.max(0, this.stepCooldown - dt);
+    playMirrorTurn() {
+      if (this.mirrorCooldown > 0) return;
+      this.mirrorCooldown = 0.12;
+      this.playTone({ freq: 290, endFreq: 240, duration: 0.04, type: "triangle", gain: 0.03 });
     }
 
     playJump() {
@@ -85,6 +93,12 @@
       this.playTone({ freq: 310, endFreq: 95, duration: 0.11, type: "sawtooth", gain: 0.045 });
     }
 
+    playGateOpen() {
+      this.playTone({ freq: 130, endFreq: 95, duration: 0.35, type: "sawtooth", gain: 0.05 });
+      this.playTone({ freq: 523.25, duration: 0.22, type: "sine", gain: 0.07, delay: 0.06 });
+      this.playTone({ freq: 659.25, duration: 0.28, type: "sine", gain: 0.07, delay: 0.16 });
+    }
+
     playComplete() {
       const notes = [440, 554.37, 659.25, 880];
       notes.forEach((n, idx) => {
@@ -93,40 +107,33 @@
     }
   }
 
-  function createAncientWorkshopLevel() {
+  function createPhase1Level() {
     const platforms = [
-      // Main Workshop Floors (with a safe sunken clay basin at x: 1760..2260)
       { x: 0, y: 520, w: 1760, h: 120, type: "solid", style: "stone" },
       { x: 1760, y: 572, w: 500, h: 68, type: "solid", style: "claypit" },
       { x: 2260, y: 520, w: 1140, h: 120, type: "solid", style: "stone" },
 
-      // Left & right workshop boundary walls
       { x: -40, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
       { x: 3384, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
 
-      // Zone 1: Gentle beginner step-ups & workbench
       { x: 340, y: 478, w: 110, h: 42, type: "solid", style: "terracotta" },
       { x: 450, y: 440, w: 110, h: 80, type: "solid", style: "terracotta" },
       { x: 640, y: 446, w: 130, h: 18, type: "shelf", style: "wood" },
 
-      // Zone 2: Multi-tier drying shelves (one-way platforms)
       { x: 960, y: 442, w: 165, h: 18, type: "shelf", style: "wood" },
       { x: 1150, y: 362, w: 170, h: 18, type: "shelf", style: "wood" },
       { x: 1355, y: 442, w: 160, h: 18, type: "shelf", style: "wood" },
       { x: 1185, y: 278, w: 140, h: 18, type: "shelf", style: "wood" },
 
-      // Zone 3: Sunken clay basin stepping pillars + upper shelf bridge
       { x: 1760, y: 492, w: 72, h: 80, type: "solid", style: "terracotta" },
       { x: 1895, y: 474, w: 84, h: 98, type: "solid", style: "pillar" },
       { x: 2050, y: 446, w: 84, h: 126, type: "solid", style: "pillar" },
       { x: 2195, y: 486, w: 65, h: 86, type: "solid", style: "terracotta" },
       { x: 1965, y: 375, w: 145, h: 16, type: "shelf", style: "wood" },
 
-      // Optional mezzanine arch for Shard #4
       { x: 2345, y: 438, w: 130, h: 18, type: "shelf", style: "wood" },
       { x: 2365, y: 350, w: 140, h: 18, type: "shelf", style: "wood" },
 
-      // Zone 4: Kiln ante-chamber steps & hanging beam
       { x: 2680, y: 465, w: 110, h: 55, type: "solid", style: "terracotta" },
       { x: 2790, y: 418, w: 235, h: 102, type: "solid", style: "stone" },
       { x: 2700, y: 332, w: 150, h: 18, type: "shelf", style: "wood" },
@@ -169,11 +176,11 @@
     ];
 
     const shards = [
-      { id: "s1", x: 705, y: 404, collected: false },
-      { id: "s2", x: 1255, y: 236, collected: false },
-      { id: "s3", x: 2038, y: 335, collected: false },
-      { id: "s4", x: 2435, y: 306, collected: false },
-      { id: "s5", x: 2775, y: 290, collected: false }
+      { id: "s1", x: 705, y: 404, collected: false, locked: false },
+      { id: "s2", x: 1255, y: 236, collected: false, locked: false },
+      { id: "s3", x: 2038, y: 335, collected: false, locked: false },
+      { id: "s4", x: 2435, y: 306, collected: false, locked: false },
+      { id: "s5", x: 2775, y: 290, collected: false, locked: false }
     ];
 
     const relics = [
@@ -235,11 +242,24 @@
     ];
 
     return {
+      phase: 1,
+      title: "Phase 1 — Enter the Ancient Workshop",
+      startHeading: "Enter the Ancient Workshop",
+      startDesc:
+        "Step inside the sun-bleached ruins of the forgotten pottery guild. Learn your footing across weathered drying shelves, examine dusty relics, and reach the sealed threshold of the Ancient Kiln.",
+      completeKicker: "Phase 1 Complete",
+      completeHeading: "Threshold of the Ancient Kiln",
+      completeDesc:
+        "You have navigated the abandoned workshop and awakened the kiln entrance with your sun-lantern.",
       width: 3400,
       height: 620,
       spawn: { x: 96, y: 468 },
       goal: { x: 3215, y: 372, w: 96, h: 148 },
       platforms,
+      gates: [],
+      mirrors: [],
+      skylights: [],
+      receptors: [],
       tablets,
       shards,
       relics,
@@ -247,6 +267,507 @@
       sunbeams,
       lanterns
     };
+  }
+
+  function createPhase2Level() {
+    const gates = [
+      { id: "gateA", x: 1030, y: 315, w: 34, h: 205, open: false, slide: 0 },
+      { id: "gateB", x: 2625, y: 372, w: 28, h: 148, open: false, slide: 0 }
+    ];
+
+    const platforms = [
+      // Floors + sunken mirror-polishing basin
+      { x: 0, y: 520, w: 1220, h: 120, type: "solid", style: "stone" },
+      { x: 1220, y: 574, w: 460, h: 66, type: "solid", style: "claypit" },
+      { x: 1680, y: 520, w: 1170, h: 120, type: "solid", style: "stone" },
+
+      // Left & right walls
+      { x: -40, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+      { x: 2834, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+
+      // Zone A: Left balcony shelves & Mirror #1 plinth
+      { x: 255, y: 440, w: 130, h: 18, type: "shelf", style: "wood" },
+      { x: 155, y: 358, w: 135, h: 18, type: "shelf", style: "wood" },
+      { x: 485, y: 488, w: 110, h: 32, type: "solid", style: "terracotta" },
+
+      // Gate A stone lintel + movable gate
+      { x: 1015, y: 46, w: 64, h: 269, type: "solid", style: "stone" },
+      { x: 1030, y: 315, w: 34, h: 205, type: "solid", style: "gate", gateId: "gateA" },
+
+      // Zone B: Polishing basin pillars & shelves
+      { x: 1220, y: 490, w: 70, h: 84, type: "solid", style: "terracotta" },
+      { x: 1355, y: 462, w: 80, h: 112, type: "solid", style: "pillar" },
+      { x: 1500, y: 448, w: 80, h: 126, type: "solid", style: "pillar" },
+      { x: 1625, y: 486, w: 55, h: 88, type: "solid", style: "terracotta" },
+      { x: 1345, y: 356, w: 155, h: 18, type: "shelf", style: "wood" },
+      { x: 1765, y: 432, w: 135, h: 18, type: "shelf", style: "wood" },
+      { x: 1795, y: 344, w: 140, h: 18, type: "shelf", style: "wood" },
+
+      // Zone C: Mirror #2 plinth, upper shard shelf, & Kiln Seal Gate B
+      { x: 2060, y: 452, w: 130, h: 68, type: "solid", style: "terracotta" },
+      { x: 2230, y: 318, w: 145, h: 18, type: "shelf", style: "wood" },
+      { x: 2610, y: 46, w: 58, h: 326, type: "solid", style: "stone" },
+      { x: 2625, y: 372, w: 28, h: 148, type: "solid", style: "gate", gateId: "gateB" }
+    ];
+
+    const mirrors = [
+      {
+        id: "m1",
+        x: 540,
+        baseY: 488,
+        pivotY: 452,
+        radius: 30,
+        angle: 0.0, // 0 = straight up; + right, - left
+        minAngle: -1.25,
+        maxAngle: 1.25,
+        label: "Bronze Heliostat #1"
+      },
+      {
+        id: "m2",
+        x: 2125,
+        baseY: 452,
+        pivotY: 416,
+        radius: 30,
+        angle: 0.12,
+        minAngle: -1.25,
+        maxAngle: 1.25,
+        label: "Bronze Heliostat #2"
+      }
+    ];
+
+    // Skylight #2 passes from (2260, 46) directly through Mirror #2 pivot (2125, 416)
+    const sky2Dx = 2125 - 2260;
+    const sky2Dy = 416 - 46;
+    const sky2Len = Math.hypot(sky2Dx, sky2Dy);
+
+    const skylights = [
+      {
+        id: "sky1",
+        originX: 540,
+        originY: 46,
+        dx: 0,
+        dy: 1,
+        segments: [],
+        hitMirror: null
+      },
+      {
+        id: "sky2",
+        originX: 2260,
+        originY: 46,
+        dx: sky2Dx / sky2Len,
+        dy: sky2Dy / sky2Len,
+        segments: [],
+        hitMirror: null
+      }
+    ];
+
+    const receptors = [
+      {
+        id: "recBloom",
+        x: 290,
+        y: 295,
+        radius: 22,
+        charge: 0,
+        activated: false,
+        lit: false,
+        unlocksShardId: "p2_s1",
+        conduitPoints: [
+          [290, 295],
+          [222, 295],
+          [222, 316]
+        ],
+        label: "Sun-Bloom Cage"
+      },
+      {
+        id: "recGateA",
+        x: 890,
+        y: 372,
+        radius: 23,
+        charge: 0,
+        activated: false,
+        lit: false,
+        opensGateId: "gateA",
+        conduitPoints: [
+          [890, 372],
+          [970, 372],
+          [1030, 330]
+        ],
+        label: "Atrium Gate Seal"
+      },
+      {
+        id: "recGateB",
+        x: 2535,
+        y: 325,
+        radius: 24,
+        charge: 0,
+        activated: false,
+        lit: false,
+        opensGateId: "gateB",
+        conduitPoints: [
+          [2535, 325],
+          [2585, 325],
+          [2625, 382]
+        ],
+        label: "Kiln Ignition Lens"
+      }
+    ];
+
+    const tablets = [
+      {
+        id: "mirrorIntro",
+        x: 455,
+        y: 520,
+        tag: "Heliostat Guide · Rotation",
+        title: "Discover the Bronze Sun Mirror",
+        body: "Stand by the bronze mirror and press Q (counter-clockwise) or E (clockwise) to steer the vertical sunbeam."
+      },
+      {
+        id: "aiming",
+        x: 685,
+        y: 520,
+        tag: "Heliostat Guide · Reflection",
+        title: "Open Seals & Sun-Blooms",
+        body: "Aim the beam right onto the Atrium Seal to raise the stone gate—or aim left to bloom the hidden Sun-Glaze Shard!"
+      },
+      {
+        id: "angledSky",
+        x: 1995,
+        y: 520,
+        tag: "Heliostat Guide · Angled Light",
+        title: "Redirecting Slanted Sunlight",
+        body: "Notice the afternoon sunbeam enters at an angle here. Rotate Bronze Mirror #2 to align its reflection onto the Kiln Lens."
+      }
+    ];
+
+    const shards = [
+      { id: "p2_s1", x: 222, y: 316, collected: false, locked: true },
+      { id: "p2_s2", x: 1422, y: 312, collected: false, locked: false },
+      { id: "p2_s3", x: 1865, y: 300, collected: false, locked: false },
+      { id: "p2_s4", x: 2302, y: 274, collected: false, locked: false },
+      { id: "p2_s5", x: 2410, y: 478, collected: false, locked: false }
+    ];
+
+    const relics = [
+      {
+        id: "trunnion",
+        x: 365,
+        y: 520,
+        kind: "blueprint",
+        examined: false,
+        title: "Heliostat Mounting Plinth",
+        body: "Bronze trunnions and an engraved degree ring let apprentices angle sunlight cleanly toward distant kiln seals."
+      },
+      {
+        id: "basin",
+        x: 1715,
+        y: 520,
+        kind: "wheel",
+        examined: false,
+        title: "Mirror-Polishing Basin",
+        body: "Fine quartz river sand was ground here to buff bronze dishes until afternoon sunbeams bounced without scatter."
+      },
+      {
+        id: "lens",
+        x: 2540,
+        y: 520,
+        kind: "amphorae",
+        examined: false,
+        title: "Solar Ignition Conduit",
+        body: "Focused light entering the quartz lens heats copper coils inside the doorway, sliding open the inner kiln gate."
+      }
+    ];
+
+    const pots = [
+      { x: 230, y: 520, variant: 1, broken: false },
+      { x: 645, y: 520, variant: 0, broken: false },
+      { x: 1150, y: 520, variant: 2, broken: false },
+      { x: 1830, y: 432, variant: 0, broken: false },
+      { x: 2295, y: 520, variant: 1, broken: false }
+    ];
+
+    const sunbeams = [
+      { x: 470, w: 140, skew: 0, alpha: 0.11 },
+      { x: 1390, w: 180, skew: 120, alpha: 0.1 },
+      { x: 2180, w: 150, skew: -135, alpha: 0.11 }
+    ];
+
+    const lanterns = [
+      { x: 320, y: 100, len: 76 },
+      { x: 930, y: 95, len: 82 },
+      { x: 1580, y: 105, len: 75 },
+      { x: 2450, y: 98, len: 80 }
+    ];
+
+    return {
+      phase: 2,
+      title: "Phase 2 — Discover the Sun Mirror",
+      startHeading: "Discover the Sun Mirror",
+      startDesc:
+        "Beyond the workshop lies the Sunlit Atrium. Rotate the bronze heliostat mirrors with Q and E to steer beams of desert sunlight onto ancient solar seals.",
+      completeKicker: "Level 1 · Phase 2 Complete",
+      completeHeading: "Sunlight Mastered",
+      completeDesc:
+        "You redirected the afternoon sunbeams through the atrium and unsealed the heart of the Ancient Kiln!",
+      width: 2850,
+      height: 620,
+      spawn: { x: 88, y: 468 },
+      goal: { x: 2700, y: 372, w: 96, h: 148 },
+      platforms,
+      gates,
+      mirrors,
+      skylights,
+      receptors,
+      tablets,
+      shards,
+      relics,
+      pots,
+      sunbeams,
+      lanterns
+    };
+  }
+
+  function createLevel(phase) {
+    return phase === 2 ? createPhase2Level() : createPhase1Level();
+  }
+
+  function isPlatformActive(plat, level) {
+    if (!plat.gateId) return true;
+    const gate = level.gates.find((g) => g.id === plat.gateId);
+    return !gate || !gate.open;
+  }
+
+  function rayIntersectAABB(ox, oy, dx, dy, rx, ry, rw, rh) {
+    let tmin = 0.001;
+    let tmax = 4000;
+
+    if (Math.abs(dx) < 1e-8) {
+      if (ox < rx || ox > rx + rw) return null;
+    } else {
+      const inv = 1 / dx;
+      let t1 = (rx - ox) * inv;
+      let t2 = (rx + rw - ox) * inv;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tmin = Math.max(tmin, t1);
+      tmax = Math.min(tmax, t2);
+      if (tmin > tmax) return null;
+    }
+
+    if (Math.abs(dy) < 1e-8) {
+      if (oy < ry || oy > ry + rh) return null;
+    } else {
+      const inv = 1 / dy;
+      let t1 = (ry - oy) * inv;
+      let t2 = (ry + rh - oy) * inv;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tmin = Math.max(tmin, t1);
+      tmax = Math.min(tmax, t2);
+      if (tmin > tmax) return null;
+    }
+
+    return tmin;
+  }
+
+  function rayIntersectSegment(ox, oy, dx, dy, x1, y1, x2, y2) {
+    const sx = x2 - x1;
+    const sy = y2 - y1;
+    const denom = dx * sy - dy * sx;
+    if (Math.abs(denom) < 1e-7) return null;
+
+    const qpx = x1 - ox;
+    const qpy = y1 - oy;
+    const t = (qpx * sy - qpy * sx) / denom;
+    const u = (qpx * dy - qpy * dx) / denom;
+
+    if (t > 0.001 && u >= 0 && u <= 1) {
+      return t;
+    }
+    return null;
+  }
+
+  function rayIntersectCircle(ox, oy, dx, dy, cx, cy, r) {
+    const fx = ox - cx;
+    const fy = oy - cy;
+    const b = 2 * (fx * dx + fy * dy);
+    const c = fx * fx + fy * fy - r * r;
+    const disc = b * b - 4 * c;
+    if (disc < 0) return null;
+
+    const sqrtDisc = Math.sqrt(disc);
+    const t1 = (-b - sqrtDisc) * 0.5;
+    if (t1 > 0.001) return t1;
+    const t2 = (-b + sqrtDisc) * 0.5;
+    if (t2 > 0.001) return t2;
+    return null;
+  }
+
+  function getMirrorGeometry(m) {
+    // angle = 0 => normal points straight up (0, -1); tangent along surface is (cos a, sin a)
+    const nx = Math.sin(m.angle);
+    const ny = -Math.cos(m.angle);
+    const tx = Math.cos(m.angle);
+    const ty = Math.sin(m.angle);
+    return {
+      nx,
+      ny,
+      x1: m.x - tx * m.radius,
+      y1: m.pivotY - ty * m.radius,
+      x2: m.x + tx * m.radius,
+      y2: m.pivotY + ty * m.radius
+    };
+  }
+
+  function castRayAgainstWorld(ox, oy, dx, dy, level, ignoreMirrorId = null) {
+    let bestT = 2600;
+    let hitType = "bounds";
+    let hitObj = null;
+
+    // Ceiling & floor/walls
+    if (dy < -1e-6) {
+      const tTop = (46 - oy) / dy;
+      if (tTop > 0.001 && tTop < bestT) {
+        bestT = tTop;
+        hitType = "wall";
+      }
+    }
+    if (dx > 1e-6) {
+      const tRight = (level.width - 16 - ox) / dx;
+      if (tRight > 0.001 && tRight < bestT) {
+        bestT = tRight;
+        hitType = "wall";
+      }
+    } else if (dx < -1e-6) {
+      const tLeft = (16 - ox) / dx;
+      if (tLeft > 0.001 && tLeft < bestT) {
+        bestT = tLeft;
+        hitType = "wall";
+      }
+    }
+
+    for (const plat of level.platforms) {
+      if (plat.type !== "solid" || plat.style === "wall") continue;
+      if (!isPlatformActive(plat, level)) continue;
+      const t = rayIntersectAABB(ox, oy, dx, dy, plat.x, plat.y, plat.w, plat.h);
+      if (t !== null && t < bestT) {
+        bestT = t;
+        hitType = "platform";
+        hitObj = plat;
+      }
+    }
+
+    for (const m of level.mirrors) {
+      if (m.id === ignoreMirrorId) continue;
+      const g = getMirrorGeometry(m);
+      const t = rayIntersectSegment(ox, oy, dx, dy, g.x1, g.y1, g.x2, g.y2);
+      if (t !== null && t < bestT) {
+        bestT = t;
+        hitType = "mirror";
+        hitObj = { mirror: m, geom: g };
+      }
+    }
+
+    for (const rec of level.receptors) {
+      const t = rayIntersectCircle(ox, oy, dx, dy, rec.x, rec.y, rec.radius);
+      if (t !== null && t < bestT) {
+        bestT = t;
+        hitType = "receptor";
+        hitObj = rec;
+      }
+    }
+
+    return {
+      x: ox + dx * bestT,
+      y: oy + dy * bestT,
+      t: bestT,
+      hitType,
+      hitObj
+    };
+  }
+
+  function updateSunOptics(dt, level, audio, particles) {
+    for (const rec of level.receptors) {
+      rec.lit = false;
+    }
+
+    for (const sky of level.skylights) {
+      sky.segments = [];
+      sky.hitMirror = null;
+
+      const hit1 = castRayAgainstWorld(sky.originX, sky.originY, sky.dx, sky.dy, level);
+      sky.segments.push({
+        x1: sky.originX,
+        y1: sky.originY,
+        x2: hit1.x,
+        y2: hit1.y,
+        kind: "incoming"
+      });
+
+      if (hit1.hitType === "mirror") {
+        const { mirror, geom } = hit1.hitObj;
+        const dot = sky.dx * geom.nx + sky.dy * geom.ny;
+        // Reflect only if hitting the reflective front surface
+        if (dot < -0.05) {
+          const rx = sky.dx - 2 * dot * geom.nx;
+          const ry = sky.dy - 2 * dot * geom.ny;
+          const rLen = Math.hypot(rx, ry) || 1;
+          const ndx = rx / rLen;
+          const ndy = ry / rLen;
+
+          const hit2 = castRayAgainstWorld(hit1.x, hit1.y, ndx, ndy, level, mirror.id);
+          sky.segments.push({
+            x1: hit1.x,
+            y1: hit1.y,
+            x2: hit2.x,
+            y2: hit2.y,
+            kind: "reflected",
+            hitType: hit2.hitType
+          });
+          sky.hitMirror = { x: hit1.x, y: hit1.y, mirror };
+
+          if (hit2.hitType === "receptor" && hit2.hitObj) {
+            hit2.hitObj.lit = true;
+          }
+        }
+      }
+    }
+
+    // Charge / activate receptors and animate gates
+    for (const rec of level.receptors) {
+      if (rec.activated) {
+        rec.charge = 1;
+        continue;
+      }
+      if (rec.lit) {
+        rec.charge = Math.min(1, rec.charge + dt * 1.9);
+        if (rec.charge >= 1) {
+          rec.activated = true;
+          audio.playGateOpen();
+          particles.emitBurst(rec.x, rec.y, "#f5c26b", 18);
+
+          if (rec.opensGateId) {
+            const gate = level.gates.find((g) => g.id === rec.opensGateId);
+            if (gate) {
+              gate.open = true;
+              particles.emitDust(gate.x + gate.w * 0.5, gate.y + gate.h, 12, 1.2);
+            }
+          }
+          if (rec.unlocksShardId) {
+            const shard = level.shards.find((s) => s.id === rec.unlocksShardId);
+            if (shard) {
+              shard.locked = false;
+              particles.emitBurst(shard.x, shard.y, "#6ce5e8", 16);
+            }
+          }
+        }
+      } else {
+        rec.charge = Math.max(0, rec.charge - dt * 1.1);
+      }
+    }
+
+    for (const gate of level.gates) {
+      if (gate.open && gate.slide < 1) {
+        gate.slide = Math.min(1, gate.slide + dt * 2.1);
+      }
+    }
   }
 
   class Player {
@@ -369,6 +890,7 @@
 
       for (const plat of level.platforms) {
         if (plat.type !== "solid") continue;
+        if (!isPlatformActive(plat, level)) continue;
         if (this.overlaps(plat)) {
           if (this.vx > 0) {
             this.x = plat.x - this.w;
@@ -389,6 +911,7 @@
       this.onShelf = false;
 
       for (const plat of level.platforms) {
+        if (!isPlatformActive(plat, level)) continue;
         if (!this.overlaps(plat)) continue;
 
         if (plat.type === "solid") {
@@ -550,40 +1073,50 @@
       this.height = canvas.height;
     }
 
-    render({ level, player, cameraX, time, particles, nearRelic }) {
+    render({ level, player, cameraX, time, particles, nearRelic, nearMirror }) {
       const ctx = this.ctx;
       ctx.clearRect(0, 0, this.width, this.height);
 
-      this.drawBackdrop(ctx, cameraX, time);
+      this.drawBackdrop(ctx, cameraX, time, level.phase);
 
       ctx.save();
       ctx.translate(-cameraX, 0);
 
       this.drawWorkshopArchitecture(ctx, level);
       this.drawSunbeams(ctx, level.sunbeams, time);
-      this.drawPlatforms(ctx, level.platforms);
+      this.drawConduits(ctx, level.receptors);
+      this.drawPlatforms(ctx, level.platforms, level.gates);
       this.drawLanterns(ctx, level.lanterns, time);
       this.drawTablets(ctx, level.tablets, player, time);
       this.drawPots(ctx, level.pots);
+      this.drawReceptors(ctx, level.receptors, time);
+      this.drawMirrors(ctx, level.mirrors, nearMirror, time);
       this.drawRelics(ctx, level.relics, nearRelic, time);
       this.drawShards(ctx, level.shards, time);
       this.drawKilnGoal(ctx, level.goal, player, time);
+      this.drawFocusedRays(ctx, level.skylights, time);
       this.drawPlayer(ctx, player, time);
       particles.draw(ctx);
 
       ctx.restore();
     }
 
-    drawBackdrop(ctx, cameraX, time) {
+    drawBackdrop(ctx, cameraX, time, phase) {
       const sky = ctx.createLinearGradient(0, 0, 0, this.height);
-      sky.addColorStop(0, "#2b1b14");
-      sky.addColorStop(0.55, "#3a2419");
-      sky.addColorStop(1, "#1e130e");
+      if (phase === 2) {
+        sky.addColorStop(0, "#332016");
+        sky.addColorStop(0.55, "#472c1d");
+        sky.addColorStop(1, "#1e130e");
+      } else {
+        sky.addColorStop(0, "#2b1b14");
+        sky.addColorStop(0.55, "#3a2419");
+        sky.addColorStop(1, "#1e130e");
+      }
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, this.width, this.height);
 
       const p1 = -(cameraX * 0.16) % 600;
-      ctx.fillStyle = "#4d2f20";
+      ctx.fillStyle = phase === 2 ? "#593523" : "#4d2f20";
       for (let i = -1; i < 4; i++) {
         const bx = p1 + i * 600;
         ctx.beginPath();
@@ -620,6 +1153,12 @@
       ctx.fillStyle = "#19100c";
       ctx.fillRect(0, 0, level.width, 46);
 
+      // Draw skylight apertures in ceiling for Phase 2
+      for (const sky of level.skylights) {
+        ctx.fillStyle = "#ffdf9e";
+        ctx.fillRect(sky.originX - 24, 34, 48, 12);
+      }
+
       for (let x = 120; x < level.width; x += 260) {
         ctx.fillStyle = "#241610";
         ctx.fillRect(x, 46, 28, 32);
@@ -631,16 +1170,6 @@
         ctx.beginPath();
         ctx.arc(x + 14, 190, 12, 0, Math.PI * 2);
         ctx.stroke();
-      }
-
-      const rackPositions = [520, 1060, 1500, 2660];
-      for (const rx of rackPositions) {
-        ctx.fillStyle = "rgba(24, 14, 10, 0.55)";
-        ctx.fillRect(rx, 290, 12, 230);
-        ctx.fillRect(rx + 116, 290, 12, 230);
-        ctx.fillRect(rx - 4, 330, 136, 9);
-        ctx.fillRect(rx - 4, 395, 136, 9);
-        ctx.fillRect(rx - 4, 460, 136, 9);
       }
     }
 
@@ -663,9 +1192,41 @@
       }
     }
 
-    drawPlatforms(ctx, platforms) {
+    drawConduits(ctx, receptors) {
+      for (const rec of receptors) {
+        if (!rec.conduitPoints || rec.conduitPoints.length < 2) continue;
+        ctx.save();
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = rec.activated ? "#f5c26b" : "rgba(181, 134, 86, 0.35)";
+        ctx.beginPath();
+        ctx.moveTo(rec.conduitPoints[0][0], rec.conduitPoints[0][1]);
+        for (let i = 1; i < rec.conduitPoints.length; i++) {
+          ctx.lineTo(rec.conduitPoints[i][0], rec.conduitPoints[i][1]);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    drawPlatforms(ctx, platforms, gates) {
       for (const p of platforms) {
         if (p.style === "wall") continue;
+
+        if (p.style === "gate") {
+          const gate = gates.find((g) => g.id === p.gateId);
+          const slide = gate ? gate.slide : 0;
+          const drawY = p.y - slide * (p.h - 10);
+          const drawH = p.h * (1 - slide * 0.92);
+
+          ctx.fillStyle = gate && gate.open ? "#916b43" : "#6f442c";
+          ctx.fillRect(p.x, drawY, p.w, drawH);
+          ctx.strokeStyle = gate && gate.open ? "#f5c26b" : "#b87a4b";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(p.x + 1, drawY + 1, p.w - 2, Math.max(4, drawH - 2));
+          continue;
+        }
 
         if (p.type === "shelf") {
           ctx.fillStyle = "#8a5634";
@@ -783,6 +1344,165 @@
       }
     }
 
+    drawReceptors(ctx, receptors, time) {
+      for (const r of receptors) {
+        const active = r.activated;
+        const glowAlpha = active ? 0.55 : r.lit ? 0.45 : 0.14;
+        const glow = ctx.createRadialGradient(r.x, r.y, 4, r.x, r.y, r.radius + 20);
+        glow.addColorStop(0, `rgba(255, 214, 110, ${glowAlpha})`);
+        glow.addColorStop(1, "rgba(255, 214, 110, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius + 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer bronze housing
+        ctx.fillStyle = "#4b3022";
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = active ? "#ffd97d" : "#b48249";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Charge progress arc
+        if (r.charge > 0) {
+          ctx.strokeStyle = "#fff1a8";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, r.radius - 4, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * r.charge);
+          ctx.stroke();
+        }
+
+        // Inner solar crystal
+        const pulse = active ? 1 + Math.sin(time * 5) * 0.08 : 1;
+        ctx.fillStyle = active ? "#ffe680" : r.lit ? "#f5c26b" : "#7b5a3c";
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 9 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    drawMirrors(ctx, mirrors, nearMirror, time) {
+      for (const m of mirrors) {
+        const g = getMirrorGeometry(m);
+        const isNear = nearMirror && nearMirror.id === m.id;
+
+        // Pedestal yoke
+        ctx.fillStyle = "#5c3f2e";
+        ctx.fillRect(m.x - 14, m.pivotY, 28, m.baseY - m.pivotY);
+        ctx.fillStyle = "#b5844b";
+        ctx.fillRect(m.x - 18, m.baseY - 7, 36, 7);
+
+        // Degree protractor arc when player is near
+        if (isNear) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(245, 194, 107, 0.35)";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(m.x, m.pivotY, m.radius + 14, -Math.PI * 0.92, -Math.PI * 0.08);
+          ctx.stroke();
+
+          // Normal vector indicator
+          ctx.beginPath();
+          ctx.moveTo(m.x, m.pivotY);
+          ctx.lineTo(m.x + g.nx * (m.radius + 14), m.pivotY + g.ny * (m.radius + 14));
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Bronze stone backing plate
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#7c5230";
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(g.x1 - g.nx * 3, g.y1 - g.ny * 3);
+        ctx.lineTo(g.x2 - g.nx * 3, g.y2 - g.ny * 3);
+        ctx.stroke();
+
+        // Polished reflective bronze surface
+        ctx.strokeStyle = isNear ? "#ffe29a" : "#f2c166";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(g.x1, g.y1);
+        ctx.lineTo(g.x2, g.y2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Pivot hub
+        ctx.fillStyle = "#c98b44";
+        ctx.beginPath();
+        ctx.arc(m.x, m.pivotY, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isNear) {
+          const deg = Math.round((m.angle * 180) / Math.PI);
+          const sign = deg > 0 ? `+${deg}°` : `${deg}°`;
+          const py = m.pivotY - 56 + Math.sin(time * 4) * 2.5;
+
+          ctx.fillStyle = "rgba(24, 16, 12, 0.92)";
+          ctx.strokeStyle = "#f5c26b";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(m.x - 66, py - 14, 132, 26, 7);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#f5c26b";
+          ctx.font = "bold 11px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`[Q / E] Rotate (${sign})`, m.x, py + 3);
+        }
+      }
+    }
+
+    drawFocusedRays(ctx, skylights, time) {
+      for (const sky of skylights) {
+        for (const seg of sky.segments) {
+          const pulse = 0.88 + 0.12 * Math.sin(time * 8);
+          ctx.save();
+          ctx.lineCap = "round";
+
+          // Outer warm sunbeam glow
+          ctx.strokeStyle =
+            seg.kind === "reflected"
+              ? `rgba(255, 214, 110, ${(0.28 * pulse).toFixed(3)})`
+              : `rgba(255, 226, 145, ${(0.22 * pulse).toFixed(3)})`;
+          ctx.lineWidth = seg.kind === "reflected" ? 16 : 18;
+          ctx.beginPath();
+          ctx.moveTo(seg.x1, seg.y1);
+          ctx.lineTo(seg.x2, seg.y2);
+          ctx.stroke();
+
+          // Bright solar core
+          ctx.strokeStyle =
+            seg.kind === "reflected"
+              ? `rgba(255, 245, 195, ${(0.9 * pulse).toFixed(3)})`
+              : `rgba(255, 240, 180, ${(0.75 * pulse).toFixed(3)})`;
+          ctx.lineWidth = seg.kind === "reflected" ? 4.5 : 4;
+          ctx.beginPath();
+          ctx.moveTo(seg.x1, seg.y1);
+          ctx.lineTo(seg.x2, seg.y2);
+          ctx.stroke();
+
+          // End flare
+          const flareR = seg.kind === "reflected" ? 12 : 10;
+          const flare = ctx.createRadialGradient(seg.x2, seg.y2, 1, seg.x2, seg.y2, flareR);
+          flare.addColorStop(0, "rgba(255, 250, 220, 0.95)");
+          flare.addColorStop(1, "rgba(255, 214, 110, 0)");
+          ctx.fillStyle = flare;
+          ctx.beginPath();
+          ctx.arc(seg.x2, seg.y2, flareR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+        }
+      }
+    }
+
     drawRelics(ctx, relics, nearRelic, time) {
       for (const r of relics) {
         const pulse = 0.55 + 0.35 * Math.sin(time * 3.4);
@@ -847,6 +1567,20 @@
 
         const bob = Math.sin(time * 3.2 + i) * 5;
         const sy = s.y + bob;
+
+        if (s.locked) {
+          // Sun-Bloom golden bud enclosing locked shard
+          ctx.strokeStyle = "rgba(245, 194, 107, 0.8)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(s.x, sy, 15, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = "rgba(108, 229, 232, 0.35)";
+          ctx.beginPath();
+          ctx.arc(s.x, sy, 6, 0, Math.PI * 2);
+          ctx.fill();
+          continue;
+        }
 
         const aura = ctx.createRadialGradient(s.x, sy, 2, s.x, sy, 24);
         aura.addColorStop(0, "rgba(108, 229, 232, 0.45)");
@@ -984,13 +1718,25 @@
   }
 
   const canvas = document.getElementById("game-canvas");
+  const phaseTitleEl = document.getElementById("phase-title");
+  const selectP1Btn = document.getElementById("select-p1-btn");
+  const selectP2Btn = document.getElementById("select-p2-btn");
+
   const startOverlay = document.getElementById("start-overlay");
+  const startHeadingEl = document.getElementById("start-heading");
+  const startDescEl = document.getElementById("start-desc");
   const pauseOverlay = document.getElementById("pause-overlay");
   const completeOverlay = document.getElementById("complete-overlay");
 
+  const completeKickerEl = document.getElementById("complete-kicker");
+  const completeHeadingEl = document.getElementById("complete-heading");
+  const completeDescEl = document.getElementById("complete-desc");
+
   const startBtn = document.getElementById("start-btn");
+  const startP2Btn = document.getElementById("start-p2-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const pauseResetBtn = document.getElementById("pause-reset-btn");
+  const nextPhaseBtn = document.getElementById("next-phase-btn");
   const replayBtn = document.getElementById("replay-btn");
   const resetBtn = document.getElementById("reset-btn");
   const audioToggleBtn = document.getElementById("audio-toggle");
@@ -1011,7 +1757,8 @@
   const audio = new SoundEngine();
   const renderer = new WorkshopRenderer(canvas);
 
-  let level = createAncientWorkshopLevel();
+  let currentPhase = 1;
+  let level = createLevel(currentPhase);
   let player = new Player(level.spawn.x, level.spawn.y);
   let particles = new ParticleSystem();
 
@@ -1029,7 +1776,9 @@
     jumpHeld: false,
     jumpJustPressed: false,
     downJustPressed: false,
-    interactJustPressed: false
+    interactJustPressed: false,
+    rotateCCW: false,
+    rotateCW: false
   };
 
   function showLore(tag, title, body, duration = 0) {
@@ -1064,6 +1813,17 @@
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   }
 
+  function syncPhaseUI() {
+    phaseTitleEl.textContent = level.title;
+    selectP1Btn.classList.toggle("active", currentPhase === 1);
+    selectP2Btn.classList.toggle("active", currentPhase === 2);
+
+    startHeadingEl.textContent = level.startHeading;
+    startDescEl.textContent = level.startDesc;
+    startBtn.textContent = currentPhase === 1 ? "Begin Phase 1" : "Begin Phase 2";
+    startP2Btn.classList.toggle("hidden", currentPhase === 2);
+  }
+
   function updateHud() {
     const collected = level.shards.filter((s) => s.collected).length;
     const examined = level.relics.filter((r) => r.examined).length;
@@ -1078,14 +1838,20 @@
     progressPctEl.textContent = `${pct}%`;
   }
 
-  function resetLevel(enterPlaying = true) {
-    level = createAncientWorkshopLevel();
+  function loadPhase(phase, enterPlaying = true) {
+    currentPhase = phase;
+    level = createLevel(currentPhase);
     player = new Player(level.spawn.x, level.spawn.y);
     particles = new ParticleSystem();
     cameraX = 0;
     runElapsed = 0;
     manualLoreTimer = 0;
     hideLore();
+    syncPhaseUI();
+
+    if (level.skylights.length > 0) {
+      updateSunOptics(0, level, audio, particles);
+    }
 
     pauseOverlay.classList.add("hidden");
     completeOverlay.classList.add("hidden");
@@ -1100,11 +1866,15 @@
     updateHud();
   }
 
-  function beginGame() {
+  function beginGame(phase = currentPhase) {
     audio.ensureContext();
-    startOverlay.classList.add("hidden");
-    state = "playing";
-    canvas.focus();
+    if (phase !== currentPhase) {
+      loadPhase(phase, true);
+    } else {
+      startOverlay.classList.add("hidden");
+      state = "playing";
+      canvas.focus();
+    }
   }
 
   function togglePause() {
@@ -1125,10 +1895,14 @@
 
     const collected = level.shards.filter((s) => s.collected).length;
     const examined = level.relics.filter((r) => r.examined).length;
+    completeKickerEl.textContent = level.completeKicker;
+    completeHeadingEl.textContent = level.completeHeading;
+    completeDescEl.textContent = level.completeDesc;
     finalShardsEl.textContent = `${collected} / ${level.shards.length}`;
     finalRelicsEl.textContent = `${examined} / ${level.relics.length}`;
     finalTimeEl.textContent = formatTime(runElapsed);
 
+    nextPhaseBtn.classList.toggle("hidden", currentPhase !== 1);
     completeOverlay.classList.remove("hidden");
   }
 
@@ -1149,8 +1923,13 @@
       if (!e.repeat) keys.downJustPressed = true;
     }
 
-    if (e.code === "KeyE" && !e.repeat) {
-      keys.interactJustPressed = true;
+    if (e.code === "KeyE") {
+      if (!e.repeat) keys.interactJustPressed = true;
+      keys.rotateCW = true;
+    }
+
+    if (e.code === "KeyQ") {
+      keys.rotateCCW = true;
     }
 
     if ((e.code === "Escape" || e.code === "KeyP") && !e.repeat) {
@@ -1158,7 +1937,7 @@
     }
 
     if (e.code === "KeyR" && !e.repeat && state !== "start") {
-      resetLevel(true);
+      loadPhase(currentPhase, true);
     }
 
     if (e.code === "KeyM" && !e.repeat) {
@@ -1167,7 +1946,7 @@
     }
 
     if (e.code === "Enter" && state === "start") {
-      beginGame();
+      beginGame(currentPhase);
     }
   }
 
@@ -1177,16 +1956,23 @@
     if (e.code === "Space" || e.code === "KeyW" || e.code === "ArrowUp") {
       keys.jumpHeld = false;
     }
+    if (e.code === "KeyE") keys.rotateCW = false;
+    if (e.code === "KeyQ") keys.rotateCCW = false;
   }
 
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
 
-  startBtn.addEventListener("click", beginGame);
+  selectP1Btn.addEventListener("click", () => loadPhase(1, true));
+  selectP2Btn.addEventListener("click", () => loadPhase(2, true));
+
+  startBtn.addEventListener("click", () => beginGame(currentPhase));
+  startP2Btn.addEventListener("click", () => beginGame(2));
   resumeBtn.addEventListener("click", togglePause);
-  pauseResetBtn.addEventListener("click", () => resetLevel(true));
-  replayBtn.addEventListener("click", () => resetLevel(true));
-  resetBtn.addEventListener("click", () => resetLevel(true));
+  pauseResetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
+  nextPhaseBtn.addEventListener("click", () => loadPhase(2, true));
+  replayBtn.addEventListener("click", () => loadPhase(currentPhase, true));
+  resetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
 
   audioToggleBtn.addEventListener("click", () => {
     const muted = audio.toggleMute();
@@ -1207,6 +1993,19 @@
     return closest;
   }
 
+  function findNearbyMirror() {
+    let closest = null;
+    let bestDist = 76;
+    for (const m of level.mirrors) {
+      const d = Math.hypot(player.cx - m.x, player.y + player.h - m.baseY);
+      if (d < bestDist) {
+        bestDist = d;
+        closest = m;
+      }
+    }
+    return closest;
+  }
+
   function updateSimulation(dt) {
     worldTime += dt;
     audio.tick(dt);
@@ -1216,7 +2015,7 @@
       keys.jumpJustPressed = false;
       keys.downJustPressed = false;
       keys.interactJustPressed = false;
-      return null;
+      return { nearRelic: null, nearMirror: null };
     }
 
     runElapsed += dt;
@@ -1235,8 +2034,29 @@
       particles
     );
 
+    const nearMirror = findNearbyMirror();
+    if (nearMirror) {
+      let rotDir = 0;
+      if (keys.rotateCCW) rotDir -= 1;
+      if (keys.rotateCW) rotDir += 1;
+      if (rotDir !== 0) {
+        const nextAngle = Math.max(
+          nearMirror.minAngle,
+          Math.min(nearMirror.maxAngle, nearMirror.angle + rotDir * 1.05 * dt)
+        );
+        if (Math.abs(nextAngle - nearMirror.angle) > 1e-4) {
+          nearMirror.angle = nextAngle;
+          audio.playMirrorTurn();
+        }
+      }
+    }
+
+    if (level.skylights.length > 0) {
+      updateSunOptics(dt, level, audio, particles);
+    }
+
     for (const shard of level.shards) {
-      if (shard.collected) continue;
+      if (shard.collected || shard.locked) continue;
       if (Math.hypot(player.cx - shard.x, player.cy - shard.y) < 30) {
         shard.collected = true;
         audio.playShard();
@@ -1299,7 +2119,7 @@
     keys.downJustPressed = false;
     keys.interactJustPressed = false;
 
-    return nearRelic;
+    return { nearRelic, nearMirror };
   }
 
   function frame(timestamp) {
@@ -1307,19 +2127,29 @@
     const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
     lastTimestamp = timestamp;
 
-    const nearRelic = updateSimulation(dt);
+    const { nearRelic, nearMirror } = updateSimulation(dt);
     renderer.render({
       level,
       player,
       cameraX,
       time: worldTime,
       particles,
-      nearRelic
+      nearRelic,
+      nearMirror
     });
 
     requestAnimationFrame(frame);
   }
 
+  // Expose minimal test hooks on window when running headless checks
+  window.__CeramicHeliostatDebug = {
+    createLevel,
+    castRayAgainstWorld,
+    updateSunOptics,
+    getMirrorGeometry
+  };
+
+  syncPhaseUI();
   updateHud();
   requestAnimationFrame(frame);
 })();
