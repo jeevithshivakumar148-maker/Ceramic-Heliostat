@@ -700,8 +700,303 @@
     };
   }
 
+  function createLevel2Phase3() {
+    const gates = [
+      { id: "l2p3_gateMid", x: 1410, y: 320, w: 30, h: 200, open: false, slide: 0 },
+      {
+        id: "l2p3_gateExit",
+        x: 2745,
+        y: 320,
+        w: 30,
+        h: 148,
+        open: false,
+        slide: 0,
+        requiresGroup: "twinCollectors"
+      }
+    ];
+
+    const platforms = [
+      // West Rotunda (0..1450) -> East Rotunda (1450..3050)
+      { x: 0, y: 520, w: 1450, h: 120, type: "solid", style: "stone" },
+      { x: 1450, y: 468, w: 1600, h: 172, type: "solid", style: "stone" },
+
+      // Boundaries
+      { x: -40, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+      { x: 3034, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+
+      // West Rotunda obstacles & shelves
+      { x: 685, y: 46, w: 62, h: 349, type: "solid", style: "stone" },
+      { x: 1090, y: 428, w: 54, h: 92, type: "solid", style: "stone" },
+      { x: 195, y: 438, w: 110, h: 18, type: "shelf", style: "wood" },
+      { x: 195, y: 358, w: 110, h: 18, type: "shelf", style: "wood" },
+
+      // Mid Divider Gate
+      { x: 1395, y: 46, w: 60, h: 274, type: "solid", style: "stone" },
+      { x: 1410, y: 320, w: 30, h: 200, type: "solid", style: "gate", gateId: "l2p3_gateMid" },
+
+      // East Rotunda obstacles & shelves
+      { x: 2425, y: 385, w: 60, h: 83, type: "solid", style: "stone" },
+      { x: 1765, y: 386, w: 115, h: 18, type: "shelf", style: "wood" },
+      { x: 1825, y: 302, w: 115, h: 18, type: "shelf", style: "wood" },
+      { x: 2335, y: 386, w: 85, h: 18, type: "shelf", style: "wood" },
+
+      // Final Twin Collector Exit Gate
+      { x: 2730, y: 46, w: 60, h: 274, type: "solid", style: "stone" },
+      { x: 2745, y: 320, w: 30, h: 148, type: "solid", style: "gate", gateId: "l2p3_gateExit" }
+    ];
+
+    const mirrors = [
+      // West Path: Vertical Skylight -> W1 -> Under Baffle -> W2 -> Over Curb -> Collector 1
+      {
+        id: "w1",
+        x: 295,
+        baseY: 520,
+        pivotY: 484,
+        radius: 34,
+        angle: 0.25,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        movable: true,
+        trackMinX: 255,
+        trackMaxX: 390,
+        label: "West Mount 1"
+      },
+      {
+        id: "w2",
+        x: 990,
+        baseY: 520,
+        pivotY: 484,
+        radius: 34,
+        angle: 0.25,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        movable: true,
+        trackMinX: 785,
+        trackMaxX: 1035,
+        label: "West Mount 2"
+      },
+
+      // East Path: Angled Skylight -> E1 -> Ceiling Prism -> E2 -> Over Pillar -> Collector 2
+      {
+        id: "e1",
+        x: 1680,
+        baseY: 468,
+        pivotY: 432,
+        radius: 34,
+        angle: 0.15,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        label: "East Mount 1"
+      },
+      {
+        id: "fixE",
+        x: 1990,
+        baseY: 46,
+        pivotY: 190,
+        radius: 44,
+        angle: Math.PI,
+        fixedMirror: true,
+        label: "East Prism"
+      },
+      {
+        id: "e2",
+        x: 2210,
+        baseY: 468,
+        pivotY: 432,
+        radius: 34,
+        angle: -0.25,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        movable: true,
+        trackMinX: 2150,
+        trackMaxX: 2375,
+        label: "East Mount 2"
+      }
+    ];
+
+    const sky2Dx = 1680 - 1840;
+    const sky2Dy = 432 - 46;
+    const sky2Len = Math.hypot(sky2Dx, sky2Dy);
+
+    const skylights = [
+      { id: "l2p3_sky1", originX: 330, originY: 46, dx: 0, dy: 1, beamHalfWidth: 55, segments: [] },
+      {
+        id: "l2p3_sky2",
+        originX: 1840,
+        originY: 46,
+        dx: sky2Dx / sky2Len,
+        dy: sky2Dy / sky2Len,
+        segments: []
+      }
+    ];
+
+    const receptors = [
+      {
+        id: "rec3Bloom1",
+        x: 525,
+        y: 345,
+        radius: 22,
+        charge: 0,
+        activated: false,
+        lit: false,
+        unlocksShardId: "l2p3_s1",
+        conduitPoints: [
+          [525, 345],
+          [250, 345],
+          [250, 314]
+        ],
+        label: "West Sun-Bloom"
+      },
+      {
+        id: "recCol1",
+        x: 1265,
+        y: 365,
+        radius: 30,
+        kind: "collector",
+        groupId: "twinCollectors",
+        charge: 0,
+        activated: false,
+        lit: false,
+        opensGateId: "l2p3_gateMid",
+        conduitPoints: [
+          [1265, 365],
+          [1410, 365],
+          [1410, 120],
+          [2745, 120],
+          [2745, 320]
+        ],
+        label: "West Collector"
+      },
+      {
+        id: "recCol2",
+        x: 2585,
+        y: 295,
+        radius: 30,
+        kind: "collector",
+        groupId: "twinCollectors",
+        charge: 0,
+        activated: false,
+        lit: false,
+        conduitPoints: [
+          [2585, 295],
+          [2700, 295],
+          [2745, 355]
+        ],
+        label: "East Collector"
+      }
+    ];
+
+    const tablets = [
+      {
+        id: "l2p3_t1",
+        x: 195,
+        y: 520,
+        tag: "Twin Collectors · Western Path",
+        title: "Activate the West Collector",
+        body: "Route the vertical skylight beneath the hanging baffle using West Mount 1 and West Mount 2 to energize the West Collector!"
+      },
+      {
+        id: "l2p3_t2",
+        x: 1555,
+        y: 468,
+        tag: "Twin Collectors · Eastern Path",
+        title: "Activate the East Collector",
+        body: "Bounce the slanted sunbeam off East Mount 1 onto the overhead East Prism, then roll East Mount 2 into place to ignite the second collector!"
+      }
+    ];
+
+    const shards = [
+      { id: "l2p3_s1", x: 250, y: 314, collected: false, locked: true },
+      { id: "l2p3_s2", x: 716, y: 468, collected: false, locked: false },
+      { id: "l2p3_s3", x: 1117, y: 382, collected: false, locked: false },
+      { id: "l2p3_s4", x: 1882, y: 254, collected: false, locked: false },
+      { id: "l2p3_s5", x: 2455, y: 336, collected: false, locked: false }
+    ];
+
+    const relics = [
+      {
+        id: "westCollectorNote",
+        x: 495,
+        y: 520,
+        kind: "blueprint",
+        examined: false,
+        title: "Dual-Conduit Schematic",
+        body: "Two independent solar collectors feed the rotunda's exit seal—one powered by low floor reflections, the other by overhead prism drops."
+      },
+      {
+        id: "collectorSync",
+        x: 1320,
+        y: 520,
+        kind: "wheel",
+        examined: false,
+        title: "Harmonic Collector Relay",
+        body: "Activating the West Collector unseals the eastern chamber, while uniting both Twin Collectors unlocks the sanctuary ahead."
+      },
+      {
+        id: "eastCollectorPlaque",
+        x: 2665,
+        y: 468,
+        kind: "amphorae",
+        examined: false,
+        title: "Twin Collector Keystone",
+        body: "With both western and eastern sunbeams focused, the chamber hums at full solar resonance."
+      }
+    ];
+
+    const pots = [
+      { x: 145, y: 520, variant: 0, broken: false },
+      { x: 615, y: 520, variant: 1, broken: false },
+      { x: 1595, y: 468, variant: 2, broken: false },
+      { x: 2095, y: 468, variant: 0, broken: false },
+      { x: 2815, y: 468, variant: 1, broken: false }
+    ];
+
+    const sunbeams = [
+      { x: 275, w: 110, skew: 0, alpha: 0.11 },
+      { x: 1775, w: 130, skew: -135, alpha: 0.1 },
+      { x: 2525, w: 145, skew: 75, alpha: 0.08 }
+    ];
+
+    const lanterns = [
+      { x: 440, y: 100, len: 78 },
+      { x: 930, y: 95, len: 82 },
+      { x: 1620, y: 100, len: 76 },
+      { x: 2450, y: 95, len: 80 }
+    ];
+
+    return {
+      level: 2,
+      phase: 3,
+      title: "Phase 3 — Twin Collectors",
+      startHeading: "Twin Collectors",
+      startDesc:
+        "Two separate ceramic collectors power the rotunda exit. Align distinct sunlight reflection paths across both chambers to activate both Twin Collectors.",
+      completeKicker: "Level 2 · Phase 3 Complete",
+      completeHeading: "Twin Collectors Harmonized",
+      completeDesc:
+        "Both western and eastern sunlight paths converged on the Twin Collectors, unsealing the inner alignment sanctuary!",
+      width: 3050,
+      height: 620,
+      spawn: { x: 88, y: 468 },
+      goal: { x: 2880, y: 320, w: 96, h: 148 },
+      platforms,
+      gates,
+      mirrors,
+      skylights,
+      receptors,
+      tablets,
+      shards,
+      relics,
+      pots,
+      sunbeams,
+      lanterns
+    };
+  }
+
   function createLevel2(phase) {
-    return phase === 2 ? createLevel2Phase2() : createLevel2Phase1();
+    if (phase === 3) return createLevel2Phase3();
+    if (phase === 2) return createLevel2Phase2();
+    return createLevel2Phase1();
   }
 
   function isPlatformActive(plat, level) {
@@ -949,6 +1244,14 @@
     }
 
     for (const gate of level.gates) {
+      if (gate.requiresGroup && !gate.open) {
+        const groupRecs = level.receptors.filter((r) => r.groupId === gate.requiresGroup);
+        if (groupRecs.length > 0 && groupRecs.every((r) => r.activated)) {
+          gate.open = true;
+          audio.playGateOpen();
+          particles.emitDust(gate.x + gate.w * 0.5, gate.y + gate.h, 14, 1.2);
+        }
+      }
       if (gate.open && gate.slide < 1) {
         gate.slide = Math.min(1, gate.slide + dt * 2.1);
       }
@@ -1519,15 +1822,33 @@
     drawReceptors(ctx, receptors, time) {
       for (const r of receptors) {
         const active = r.activated;
-        const glowAlpha = active ? 0.6 : r.lit ? 0.45 : 0.14;
+        const isCollector = r.kind === "collector";
+        const glowAlpha = active ? 0.65 : r.lit ? 0.45 : 0.14;
+        const glowR = r.radius + (isCollector ? 34 : 22);
 
-        const glow = ctx.createRadialGradient(r.x, r.y, 4, r.x, r.y, r.radius + 22);
+        const glow = ctx.createRadialGradient(r.x, r.y, 4, r.x, r.y, glowR);
         glow.addColorStop(0, `rgba(255, 216, 117, ${glowAlpha})`);
         glow.addColorStop(1, "rgba(255, 216, 117, 0)");
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(r.x, r.y, r.radius + 22, 0, Math.PI * 2);
+        ctx.arc(r.x, r.y, glowR, 0, Math.PI * 2);
         ctx.fill();
+
+        if (isCollector) {
+          ctx.save();
+          ctx.translate(r.x, r.y);
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI * 2 * i) / 6 + (active ? time * 0.35 : 0);
+            ctx.save();
+            ctx.rotate(a);
+            ctx.fillStyle = active ? "#eef2f7" : "#778196";
+            ctx.beginPath();
+            ctx.ellipse(0, -r.radius - 9, 6.5, 11.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.restore();
+        }
 
         ctx.fillStyle = "#313644";
         ctx.beginPath();
@@ -1535,7 +1856,7 @@
         ctx.fill();
 
         ctx.strokeStyle = active ? "#ffd875" : "#b89052";
-        ctx.lineWidth = 3;
+        ctx.lineWidth = isCollector ? 3.5 : 3;
         ctx.stroke();
 
         if (r.charge > 0) {
@@ -1549,7 +1870,7 @@
         const pulse = active ? 1 + Math.sin(time * 5) * 0.08 : 1;
         ctx.fillStyle = active ? "#ffe680" : r.lit ? "#ffd875" : "#6b5d47";
         ctx.beginPath();
-        ctx.arc(r.x, r.y, 9 * pulse, 0, Math.PI * 2);
+        ctx.arc(r.x, r.y, (isCollector ? 12 : 9) * pulse, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -1962,6 +2283,7 @@
   const phaseTitleEl = document.getElementById("phase-title");
   const selectP1Btn = document.getElementById("select-p1-btn");
   const selectP2Btn = document.getElementById("select-p2-btn");
+  const selectP3Btn = document.getElementById("select-p3-btn");
 
   const startOverlay = document.getElementById("start-overlay");
   const startHeadingEl = document.getElementById("start-heading");
@@ -1975,6 +2297,7 @@
 
   const startBtn = document.getElementById("start-btn");
   const startP2Btn = document.getElementById("start-p2-btn");
+  const startP3Btn = document.getElementById("start-p3-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const pauseResetBtn = document.getElementById("pause-reset-btn");
   const nextPhaseBtn = document.getElementById("next-phase-btn");
@@ -2058,11 +2381,13 @@
     phaseTitleEl.textContent = level.title;
     selectP1Btn.classList.toggle("active", currentPhase === 1);
     selectP2Btn.classList.toggle("active", currentPhase === 2);
+    selectP3Btn.classList.toggle("active", currentPhase === 3);
 
     startHeadingEl.textContent = level.startHeading;
     startDescEl.textContent = level.startDesc;
     startBtn.textContent = `Begin Phase ${currentPhase}`;
     startP2Btn.classList.toggle("hidden", currentPhase === 2);
+    startP3Btn.classList.toggle("hidden", currentPhase === 3);
   }
 
   function updateHud() {
@@ -2140,7 +2465,12 @@
     finalRelicsEl.textContent = `${examined} / ${level.relics.length}`;
     finalTimeEl.textContent = formatTime(runElapsed);
 
-    nextPhaseBtn.classList.toggle("hidden", currentPhase !== 1);
+    if (currentPhase < 3) {
+      nextPhaseBtn.textContent = `Continue to Phase ${currentPhase + 1}`;
+      nextPhaseBtn.classList.remove("hidden");
+    } else {
+      nextPhaseBtn.classList.add("hidden");
+    }
     completeOverlay.classList.remove("hidden");
   }
 
@@ -2203,12 +2533,16 @@
 
   selectP1Btn.addEventListener("click", () => loadPhase(1, true));
   selectP2Btn.addEventListener("click", () => loadPhase(2, true));
+  selectP3Btn.addEventListener("click", () => loadPhase(3, true));
 
   startBtn.addEventListener("click", () => beginGame(currentPhase));
   startP2Btn.addEventListener("click", () => beginGame(2));
+  startP3Btn.addEventListener("click", () => beginGame(3));
   resumeBtn.addEventListener("click", togglePause);
   pauseResetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
-  nextPhaseBtn.addEventListener("click", () => loadPhase(2, true));
+  nextPhaseBtn.addEventListener("click", () => {
+    if (currentPhase < 3) loadPhase(currentPhase + 1, true);
+  });
   replayBtn.addEventListener("click", () => loadPhase(currentPhase, true));
   resetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
 
@@ -2401,6 +2735,7 @@
     createLevel2,
     createLevel2Phase1,
     createLevel2Phase2,
+    createLevel2Phase3,
     updateSunOptics,
     updateMovableMirrors,
     castRayAgainstWorld,
