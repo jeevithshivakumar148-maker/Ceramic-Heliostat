@@ -1280,7 +1280,243 @@
     };
   }
 
+  function createLevel2Phase5() {
+    const gates = [
+      { id: "l2p5_gateExit", x: 2470, y: 154, w: 30, h: 148, open: false, slide: 0 }
+    ];
+
+    const platforms = [
+      // Platform 1: High West Observatory (y=278)
+      { x: 0, y: 278, w: 365, h: 362, type: "solid", style: "stone" },
+      // Safe basin floor between Platform 1 & 2
+      { x: 365, y: 580, w: 395, h: 60, type: "solid", style: "stone" },
+      // Platform 2: Central Sun-Basin (y=540)
+      { x: 760, y: 540, w: 660, h: 100, type: "solid", style: "stone" },
+      // Safe basin floor between Platform 2 & 3
+      { x: 1420, y: 580, w: 415, h: 60, type: "solid", style: "stone" },
+      // Platform 3: Eastern Sky-Terrace (y=302)
+      { x: 1835, y: 302, w: 1015, h: 338, type: "solid", style: "stone" },
+
+      // Boundaries
+      { x: -40, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+      { x: 2834, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+
+      // Navigation cedar shelves (wood slats let sunbeams pass cleanly)
+      { x: 150, y: 204, w: 95, h: 18, type: "shelf", style: "wood" },
+      { x: 430, y: 365, w: 110, h: 18, type: "shelf", style: "wood" },
+      { x: 615, y: 450, w: 110, h: 18, type: "shelf", style: "wood" },
+      { x: 435, y: 505, w: 95, h: 18, type: "shelf", style: "wood" },
+      { x: 1465, y: 458, w: 115, h: 18, type: "shelf", style: "wood" },
+      { x: 1595, y: 382, w: 115, h: 18, type: "shelf", style: "wood" },
+      { x: 1715, y: 318, w: 110, h: 18, type: "shelf", style: "wood" },
+
+      // Exit Gate lintel & movable gate on Platform 3
+      { x: 2455, y: 46, w: 60, h: 108, type: "solid", style: "stone" },
+      { x: 2470, y: 154, w: 30, h: 148, type: "solid", style: "gate", gateId: "l2p5_gateExit" }
+    ];
+
+    const mirrors = [
+      // Platform 1 Mirror
+      {
+        id: "m5_1",
+        x: 295,
+        baseY: 278,
+        pivotY: 242,
+        radius: 34,
+        angle: 0.2,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        label: "West Terrace Mirror 1"
+      },
+      // Platform 2 Mirror (wheeled on basin rail)
+      {
+        id: "m5_2",
+        x: 1050,
+        baseY: 540,
+        pivotY: 504,
+        radius: 34,
+        angle: -0.25,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        movable: true,
+        trackMinX: 840,
+        trackMaxX: 1120,
+        label: "Sun-Basin Mirror 2"
+      },
+      // Platform 3 Mirror
+      {
+        id: "m5_3",
+        x: 1910,
+        baseY: 302,
+        pivotY: 266,
+        radius: 34,
+        angle: 0.2,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        movable: true,
+        trackMinX: 1870,
+        trackMaxX: 2020,
+        label: "Sky-Terrace Mirror 3"
+      }
+    ];
+
+    const skylights = [
+      { id: "l2p5_sky1", originX: 295, originY: 46, dx: 0, dy: 1, segments: [] }
+    ];
+
+    const receptors = [
+      {
+        id: "rec5Bloom1",
+        x: 525,
+        y: 130,
+        radius: 22,
+        charge: 0,
+        activated: false,
+        lit: false,
+        unlocksShardId: "l2p5_s1",
+        conduitPoints: [
+          [525, 130],
+          [195, 130],
+          [195, 158]
+        ],
+        label: "Observatory Bloom"
+      },
+      {
+        id: "rec5",
+        x: 2120,
+        y: 95,
+        radius: 28,
+        kind: "collector",
+        charge: 0,
+        activated: false,
+        lit: false,
+        opensGateId: "l2p5_gateExit",
+        conduitPoints: [
+          [2120, 95],
+          [2470, 95],
+          [2470, 180]
+        ],
+        label: "Sky-Terrace Collector"
+      }
+    ];
+
+    const tablets = [
+      {
+        id: "l2p5_t1",
+        x: 205,
+        y: 278,
+        tag: "Mirror Navigation · Platform 1",
+        title: "Send Sunlight Into the Sun-Basin",
+        body: "Angle Mirror 1 downward (E) toward the Central Sun-Basin below, then descend across the cedar shelves to adjust Mirror 2."
+      },
+      {
+        id: "l2p5_t2",
+        x: 900,
+        y: 540,
+        tag: "Mirror Navigation · Platform 2",
+        title: "Bounce Up to the Sky-Terrace",
+        body: "Roll Mirror 2 into the incoming beam and angle it up-right toward the Eastern Sky-Terrace, then climb up to Mirror 3!"
+      },
+      {
+        id: "l2p5_t3",
+        x: 1995,
+        y: 302,
+        tag: "Mirror Navigation · Platform 3",
+        title: "Complete the Continuous Path",
+        body: "Adjust Mirror 3 (Q) to direct the 3-mirror sunbeam up into the Sky-Terrace Collector and unseal the Sanctuary Exit!"
+      }
+    ];
+
+    const shards = [
+      { id: "l2p5_s1", x: 195, y: 158, collected: false, locked: true },
+      { id: "l2p5_s2", x: 485, y: 318, collected: false, locked: false },
+      { id: "l2p5_s3", x: 1280, y: 492, collected: false, locked: false },
+      { id: "l2p5_s4", x: 1650, y: 334, collected: false, locked: false },
+      { id: "l2p5_s5", x: 2320, y: 254, collected: false, locked: false }
+    ];
+
+    const relics = [
+      {
+        id: "westSurvey",
+        x: 235,
+        y: 278,
+        kind: "blueprint",
+        examined: false,
+        title: "Three-Tier Relay Map",
+        body: "One skylight feeds all three observatory tiers—apprentices climbed between terraces to tune each bronze dish in sequence."
+      },
+      {
+        id: "basinTrack",
+        x: 1185,
+        y: 540,
+        kind: "wheel",
+        examined: false,
+        title: "Valley Mirror Carriage",
+        body: "Positioned at the lowest point in the chamber, this carriage catches high beams and slings them back skyward."
+      },
+      {
+        id: "skyCollector",
+        x: 2265,
+        y: 302,
+        kind: "amphorae",
+        examined: false,
+        title: "High Sky-Terrace Collector",
+        body: "Only a continuous three-bounce beam carries enough aligned light across the gulf to energize the upper sanctuary seal."
+      }
+    ];
+
+    const pots = [
+      { x: 135, y: 278, variant: 0, broken: false },
+      { x: 815, y: 540, variant: 1, broken: false },
+      { x: 1355, y: 540, variant: 2, broken: false },
+      { x: 2075, y: 302, variant: 0, broken: false },
+      { x: 2555, y: 302, variant: 1, broken: false }
+    ];
+
+    const sunbeams = [
+      { x: 235, w: 120, skew: 0, alpha: 0.11 },
+      { x: 960, w: 170, skew: 100, alpha: 0.08 },
+      { x: 2050, w: 150, skew: 80, alpha: 0.08 }
+    ];
+
+    const lanterns = [
+      { x: 420, y: 95, len: 76 },
+      { x: 1060, y: 105, len: 84 },
+      { x: 1720, y: 95, len: 76 },
+      { x: 2360, y: 92, len: 74 }
+    ];
+
+    return {
+      level: 2,
+      phase: 5,
+      title: "Phase 5 — Mirror Navigation",
+      startHeading: "Mirror Navigation",
+      startDesc:
+        "Travel across three tiered observatory platforms to align three bronze mirrors and establish one continuous sunlight path.",
+      completeKicker: "Level 2 · Phase 5 Complete",
+      completeHeading: "Three-Tier Path Aligned",
+      completeDesc:
+        "You navigated all three observatory platforms and connected every mirror into a continuous blaze of sunlight!",
+      width: 2850,
+      height: 620,
+      spawn: { x: 88, y: 226 },
+      goal: { x: 2635, y: 154, w: 96, h: 148 },
+      platforms,
+      gates,
+      mirrors,
+      skylights,
+      receptors,
+      tablets,
+      shards,
+      relics,
+      pots,
+      sunbeams,
+      lanterns
+    };
+  }
+
   function createLevel2(phase) {
+    if (phase === 5) return createLevel2Phase5();
     if (phase === 4) return createLevel2Phase4();
     if (phase === 3) return createLevel2Phase3();
     if (phase === 2) return createLevel2Phase2();
@@ -2573,6 +2809,7 @@
   const selectP2Btn = document.getElementById("select-p2-btn");
   const selectP3Btn = document.getElementById("select-p3-btn");
   const selectP4Btn = document.getElementById("select-p4-btn");
+  const selectP5Btn = document.getElementById("select-p5-btn");
 
   const startOverlay = document.getElementById("start-overlay");
   const startHeadingEl = document.getElementById("start-heading");
@@ -2588,6 +2825,7 @@
   const startP2Btn = document.getElementById("start-p2-btn");
   const startP3Btn = document.getElementById("start-p3-btn");
   const startP4Btn = document.getElementById("start-p4-btn");
+  const startP5Btn = document.getElementById("start-p5-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const pauseResetBtn = document.getElementById("pause-reset-btn");
   const nextPhaseBtn = document.getElementById("next-phase-btn");
@@ -2673,6 +2911,7 @@
     selectP2Btn.classList.toggle("active", currentPhase === 2);
     selectP3Btn.classList.toggle("active", currentPhase === 3);
     selectP4Btn.classList.toggle("active", currentPhase === 4);
+    selectP5Btn.classList.toggle("active", currentPhase === 5);
 
     startHeadingEl.textContent = level.startHeading;
     startDescEl.textContent = level.startDesc;
@@ -2680,6 +2919,7 @@
     startP2Btn.classList.toggle("hidden", currentPhase === 2);
     startP3Btn.classList.toggle("hidden", currentPhase === 3);
     startP4Btn.classList.toggle("hidden", currentPhase === 4);
+    startP5Btn.classList.toggle("hidden", currentPhase === 5);
   }
 
   function updateHud() {
@@ -2757,7 +2997,7 @@
     finalRelicsEl.textContent = `${examined} / ${level.relics.length}`;
     finalTimeEl.textContent = formatTime(runElapsed);
 
-    if (currentPhase < 4) {
+    if (currentPhase < 5) {
       nextPhaseBtn.textContent = `Continue to Phase ${currentPhase + 1}`;
       nextPhaseBtn.classList.remove("hidden");
     } else {
@@ -2827,15 +3067,17 @@
   selectP2Btn.addEventListener("click", () => loadPhase(2, true));
   selectP3Btn.addEventListener("click", () => loadPhase(3, true));
   selectP4Btn.addEventListener("click", () => loadPhase(4, true));
+  selectP5Btn.addEventListener("click", () => loadPhase(5, true));
 
   startBtn.addEventListener("click", () => beginGame(currentPhase));
   startP2Btn.addEventListener("click", () => beginGame(2));
   startP3Btn.addEventListener("click", () => beginGame(3));
   startP4Btn.addEventListener("click", () => beginGame(4));
+  startP5Btn.addEventListener("click", () => beginGame(5));
   resumeBtn.addEventListener("click", togglePause);
   pauseResetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 4) loadPhase(currentPhase + 1, true);
+    if (currentPhase < 5) loadPhase(currentPhase + 1, true);
   });
   replayBtn.addEventListener("click", () => loadPhase(currentPhase, true));
   resetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
@@ -3031,6 +3273,7 @@
     createLevel2Phase2,
     createLevel2Phase3,
     createLevel2Phase4,
+    createLevel2Phase5,
     updateSunOptics,
     updateMovableMirrors,
     castRayAgainstWorld,
