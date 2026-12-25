@@ -993,7 +993,295 @@
     };
   }
 
+  function createLevel2Phase4() {
+    const gates = [
+      { id: "l2p4_gateA", x: 1410, y: 320, w: 30, h: 200, open: false, slide: 0 },
+      { id: "l2p4_gateB", x: 2890, y: 320, w: 30, h: 148, open: false, slide: 0 }
+    ];
+
+    const platforms = [
+      // Chamber A (0..1450) -> Chamber B elevated terrace (1450..3200)
+      { x: 0, y: 520, w: 1450, h: 120, type: "solid", style: "stone" },
+      { x: 1450, y: 468, w: 1750, h: 172, type: "solid", style: "stone" },
+
+      // Boundaries
+      { x: -40, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+      { x: 3184, y: 0, w: 56, h: 620, type: "solid", style: "wall" },
+
+      // Chamber A: Giant Staggered Stone Pillars interrupting forward sightlines
+      { x: 600, y: 295, w: 75, h: 225, type: "solid", style: "stone" },
+      { x: 960, y: 46, w: 85, h: 344, type: "solid", style: "stone" },
+
+      // Chamber A shelves (wood slats let sunlight pass cleanly)
+      { x: 155, y: 432, w: 100, h: 18, type: "shelf", style: "wood" },
+      { x: 135, y: 346, w: 105, h: 18, type: "shelf", style: "wood" },
+      { x: 480, y: 432, w: 105, h: 18, type: "shelf", style: "wood" },
+      { x: 505, y: 348, w: 90, h: 18, type: "shelf", style: "wood" },
+      { x: 685, y: 378, w: 95, h: 18, type: "shelf", style: "wood" },
+
+      // Gate A lintel & movable gate
+      { x: 1395, y: 46, w: 60, h: 274, type: "solid", style: "stone" },
+      { x: 1410, y: 320, w: 30, h: 200, type: "solid", style: "gate", gateId: "l2p4_gateA" },
+
+      // Chamber B: Colossal Twin Pillars blocking forward rays from Mount B1
+      { x: 1995, y: 262, w: 80, h: 206, type: "solid", style: "stone" },
+      { x: 2435, y: 265, w: 80, h: 203, type: "solid", style: "stone" },
+
+      // Chamber B traversal shelves over both colossal pillars
+      { x: 1900, y: 382, w: 90, h: 18, type: "shelf", style: "wood" },
+      { x: 1925, y: 298, w: 75, h: 18, type: "shelf", style: "wood" },
+      { x: 2345, y: 382, w: 85, h: 18, type: "shelf", style: "wood" },
+      { x: 2365, y: 298, w: 75, h: 18, type: "shelf", style: "wood" },
+
+      // Gate B lintel & movable gate
+      { x: 2875, y: 46, w: 60, h: 274, type: "solid", style: "stone" },
+      { x: 2890, y: 320, w: 30, h: 148, type: "solid", style: "gate", gateId: "l2p4_gateB" }
+    ];
+
+    const mirrors = [
+      // Chamber A: Z-route over Pillar #1 -> Ceiling Relay -> Courtyard Mount 2 -> under Pillar #2
+      {
+        id: "p4_m1",
+        x: 360,
+        baseY: 520,
+        pivotY: 484,
+        radius: 34,
+        angle: 0.12,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        movable: true,
+        trackMinX: 305,
+        trackMaxX: 415,
+        label: "Mount 1"
+      },
+      {
+        id: "fix4A",
+        x: 790,
+        baseY: 46,
+        pivotY: 105,
+        radius: 44,
+        angle: -2.777,
+        fixedMirror: true,
+        label: "Ceiling Prism"
+      },
+      {
+        id: "p4_m2",
+        x: 790,
+        baseY: 520,
+        pivotY: 484,
+        radius: 34,
+        angle: 0.15,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        movable: true,
+        trackMinX: 745,
+        trackMaxX: 905,
+        label: "Courtyard Mount 2"
+      },
+
+      // Chamber B: Backward-and-Over route (B1 shoots BACKWARD to B2, which clears Pillars #3 & #4!)
+      {
+        id: "p4_b2",
+        x: 1560,
+        baseY: 468,
+        pivotY: 432,
+        radius: 34,
+        angle: 0.45,
+        minAngle: -1.35,
+        maxAngle: 1.48,
+        movable: true,
+        trackMinX: 1510,
+        trackMaxX: 1680,
+        label: "Rear Mount B2"
+      },
+      {
+        id: "p4_b1",
+        x: 1890,
+        baseY: 468,
+        pivotY: 432,
+        radius: 34,
+        angle: 0.25,
+        minAngle: -1.35,
+        maxAngle: 1.35,
+        label: "Forward Mount B1"
+      },
+      {
+        id: "fix4B",
+        x: 2285,
+        baseY: 46,
+        pivotY: 95,
+        radius: 50,
+        angle: Math.PI,
+        fixedMirror: true,
+        label: "Skyline Relay"
+      }
+    ];
+
+    const skylights = [
+      { id: "l2p4_sky1", originX: 360, originY: 46, dx: 0, dy: 1, beamHalfWidth: 55, segments: [] },
+      { id: "l2p4_sky2", originX: 1890, originY: 46, dx: 0, dy: 1, segments: [] }
+    ];
+
+    const receptors = [
+      {
+        id: "rec4BloomA",
+        x: 180,
+        y: 290,
+        radius: 22,
+        charge: 0,
+        activated: false,
+        lit: false,
+        unlocksShardId: "l2p4_s1",
+        conduitPoints: [
+          [180, 290],
+          [188, 306]
+        ],
+        label: "Rear Sun-Bloom"
+      },
+      {
+        id: "rec4A",
+        x: 1265,
+        y: 455,
+        radius: 25,
+        charge: 0,
+        activated: false,
+        lit: false,
+        opensGateId: "l2p4_gateA",
+        conduitPoints: [
+          [1265, 455],
+          [1355, 455],
+          [1410, 410]
+        ],
+        label: "Chamber A Seal"
+      },
+      {
+        id: "rec4B",
+        x: 2745,
+        y: 326,
+        radius: 30,
+        kind: "collector",
+        charge: 0,
+        activated: false,
+        lit: false,
+        opensGateId: "l2p4_gateB",
+        conduitPoints: [
+          [2745, 326],
+          [2825, 326],
+          [2890, 365]
+        ],
+        label: "Sanctuary Seal"
+      }
+    ];
+
+    const tablets = [
+      {
+        id: "l2p4_t1",
+        x: 255,
+        y: 520,
+        tag: "Blocked Sunlight · Chamber A",
+        title: "Staggered Stone Monoliths",
+        body: "Two stone monoliths block any straight path. Aim Mount 1 high over Pillar 1 onto the Ceiling Prism—then roll Courtyard Mount 2 to pass under Pillar 2!"
+      },
+      {
+        id: "l2p4_t2",
+        x: 1785,
+        y: 468,
+        tag: "Blocked Sunlight · Alternative Route",
+        title: "When Forward Is Blocked, Look Back",
+        body: "Pillar 3 stands too close for Forward Mount B1 to clear! Bounce sunlight BACKWARD (Q) to Rear Mount B2 so the beam climbs high over both pillars!"
+      }
+    ];
+
+    const shards = [
+      { id: "l2p4_s1", x: 188, y: 306, collected: false, locked: true },
+      { id: "l2p4_s2", x: 638, y: 248, collected: false, locked: false },
+      { id: "l2p4_s3", x: 1002, y: 464, collected: false, locked: false },
+      { id: "l2p4_s4", x: 2035, y: 214, collected: false, locked: false },
+      { id: "l2p4_s5", x: 2475, y: 218, collected: false, locked: false }
+    ];
+
+    const relics = [
+      {
+        id: "monolithLog",
+        x: 455,
+        y: 520,
+        kind: "blueprint",
+        examined: false,
+        title: "Pillar Shadows Diagram",
+        body: "When tall load-bearing columns interrupt the main sun-corridor, master builders bounce beams off ceiling prisms to bypass the masonry."
+      },
+      {
+        id: "courtyardRelay",
+        x: 1125,
+        y: 520,
+        kind: "wheel",
+        examined: false,
+        title: "Courtyard Track Stop",
+        body: "Sliding a bronze mount into the narrow gap between opposing pillars turns a vertical drop into a razor-low floor beam."
+      },
+      {
+        id: "backwardBounce",
+        x: 2635,
+        y: 468,
+        kind: "amphorae",
+        examined: false,
+        title: "The Backward Trajectory",
+        body: "Sending sunlight backward increases run-up distance, letting a low mount clear towering monoliths on the opposite side."
+      }
+    ];
+
+    const pots = [
+      { x: 135, y: 520, variant: 1, broken: false },
+      { x: 560, y: 520, variant: 0, broken: false },
+      { x: 1500, y: 468, variant: 2, broken: false },
+      { x: 2215, y: 468, variant: 0, broken: false },
+      { x: 2945, y: 468, variant: 1, broken: false }
+    ];
+
+    const sunbeams = [
+      { x: 305, w: 110, skew: 0, alpha: 0.11 },
+      { x: 1830, w: 120, skew: 0, alpha: 0.1 },
+      { x: 2665, w: 145, skew: 75, alpha: 0.08 }
+    ];
+
+    const lanterns = [
+      { x: 520, y: 100, len: 76 },
+      { x: 1150, y: 95, len: 82 },
+      { x: 1715, y: 100, len: 78 },
+      { x: 2600, y: 95, len: 80 }
+    ];
+
+    return {
+      level: 2,
+      phase: 4,
+      title: "Phase 4 — Blocked Sunlight",
+      startHeading: "Blocked Sunlight",
+      startDesc:
+        "Colossal stone pillars sever direct sun-corridors. Discover alternative reflection routes—over, under, and even backward—to route sunlight around the pillars.",
+      completeKicker: "Level 2 · Phase 4 Complete",
+      completeHeading: "Pillars Outsmarted",
+      completeDesc:
+        "You discovered alternative ceiling and backward reflection routes around every stone pillar, unsealing the deep chambers!",
+      width: 3200,
+      height: 620,
+      spawn: { x: 88, y: 468 },
+      goal: { x: 3035, y: 320, w: 96, h: 148 },
+      platforms,
+      gates,
+      mirrors,
+      skylights,
+      receptors,
+      tablets,
+      shards,
+      relics,
+      pots,
+      sunbeams,
+      lanterns
+    };
+  }
+
   function createLevel2(phase) {
+    if (phase === 4) return createLevel2Phase4();
     if (phase === 3) return createLevel2Phase3();
     if (phase === 2) return createLevel2Phase2();
     return createLevel2Phase1();
@@ -2284,6 +2572,7 @@
   const selectP1Btn = document.getElementById("select-p1-btn");
   const selectP2Btn = document.getElementById("select-p2-btn");
   const selectP3Btn = document.getElementById("select-p3-btn");
+  const selectP4Btn = document.getElementById("select-p4-btn");
 
   const startOverlay = document.getElementById("start-overlay");
   const startHeadingEl = document.getElementById("start-heading");
@@ -2298,6 +2587,7 @@
   const startBtn = document.getElementById("start-btn");
   const startP2Btn = document.getElementById("start-p2-btn");
   const startP3Btn = document.getElementById("start-p3-btn");
+  const startP4Btn = document.getElementById("start-p4-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const pauseResetBtn = document.getElementById("pause-reset-btn");
   const nextPhaseBtn = document.getElementById("next-phase-btn");
@@ -2382,12 +2672,14 @@
     selectP1Btn.classList.toggle("active", currentPhase === 1);
     selectP2Btn.classList.toggle("active", currentPhase === 2);
     selectP3Btn.classList.toggle("active", currentPhase === 3);
+    selectP4Btn.classList.toggle("active", currentPhase === 4);
 
     startHeadingEl.textContent = level.startHeading;
     startDescEl.textContent = level.startDesc;
     startBtn.textContent = `Begin Phase ${currentPhase}`;
     startP2Btn.classList.toggle("hidden", currentPhase === 2);
     startP3Btn.classList.toggle("hidden", currentPhase === 3);
+    startP4Btn.classList.toggle("hidden", currentPhase === 4);
   }
 
   function updateHud() {
@@ -2465,7 +2757,7 @@
     finalRelicsEl.textContent = `${examined} / ${level.relics.length}`;
     finalTimeEl.textContent = formatTime(runElapsed);
 
-    if (currentPhase < 3) {
+    if (currentPhase < 4) {
       nextPhaseBtn.textContent = `Continue to Phase ${currentPhase + 1}`;
       nextPhaseBtn.classList.remove("hidden");
     } else {
@@ -2534,14 +2826,16 @@
   selectP1Btn.addEventListener("click", () => loadPhase(1, true));
   selectP2Btn.addEventListener("click", () => loadPhase(2, true));
   selectP3Btn.addEventListener("click", () => loadPhase(3, true));
+  selectP4Btn.addEventListener("click", () => loadPhase(4, true));
 
   startBtn.addEventListener("click", () => beginGame(currentPhase));
   startP2Btn.addEventListener("click", () => beginGame(2));
   startP3Btn.addEventListener("click", () => beginGame(3));
+  startP4Btn.addEventListener("click", () => beginGame(4));
   resumeBtn.addEventListener("click", togglePause);
   pauseResetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 3) loadPhase(currentPhase + 1, true);
+    if (currentPhase < 4) loadPhase(currentPhase + 1, true);
   });
   replayBtn.addEventListener("click", () => loadPhase(currentPhase, true));
   resetBtn.addEventListener("click", () => loadPhase(currentPhase, true));
@@ -2736,6 +3030,7 @@
     createLevel2Phase1,
     createLevel2Phase2,
     createLevel2Phase3,
+    createLevel2Phase4,
     updateSunOptics,
     updateMovableMirrors,
     castRayAgainstWorld,
