@@ -56,7 +56,7 @@
       if (AC) audioCtx = new AC();
     }
     if (audioCtx && audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
+      audioCtx.resume().catch(() => { });
     }
   }
 
@@ -649,6 +649,94 @@
     polarityBridges: [],
   };
 
+  // LVL 2 Phase 3 — Twin Collectors (Two independent sunlight collectors & separate paths)
+  const LVL2_PHASE_3 = {
+    worldW: 2550,
+    envLabel: "Upper Sun Observatory · Twin Collector Sanctum",
+    badge: "LVL 2 · PHASE 3",
+    startSpawn: { x: 100, y: 490 },
+    platforms: [
+      { x: 0, y: 560, w: 1180, h: 260, style: "stone" },
+      // Elevated shelf for Collector A (left zone)
+      { x: 760, y: 310, w: 200, h: 34, style: "wood" },
+      // Stepping slab across ember pit
+      { x: 1250, y: 520, w: 200, h: 40, style: "slab" },
+      // Second terrace with Mirror 2 & Collector B (right zone)
+      { x: 1520, y: 500, w: 1030, h: 320, style: "stone" },
+      // Low stone pillar in the right zone for extra reflection challenge
+      { x: 1860, y: 390, w: 56, h: 110, style: "stone" },
+      { x: 1960, y: 310, w: 200, h: 34, style: "wood" },
+    ],
+    obstacles: [
+      { x: 220, y: 516, w: 46, h: 44, kind: "crate" },
+      { x: 1620, y: 456, w: 46, h: 44, kind: "amphora" },
+    ],
+    hazards: [
+      { x: 1180, y: 690, w: 340, h: 130, kind: "embers" },
+    ],
+    pendulums: [],
+    checkpoints: [
+      { id: 1, x: 1560, y: 500, activated: false, pulse: 0 },
+    ],
+    goal: { x: 2340, y: 370, w: 84, h: 130, locked: true },
+    bgPots: [
+      { x: 80, y: 560, s: 1.0, c: "#b55232" },
+      { x: 1060, y: 560, s: 0.9, c: "#4ca39c" },
+      { x: 2220, y: 500, s: 1.05, c: "#c97442" },
+    ],
+    mirrors: [
+      {
+        id: 1,
+        x: 420,
+        y: 465,
+        baseY: 560,
+        angle: -Math.PI * 0.72,
+        length: 80,
+        hasSkylight: true,
+        beamHit: null,
+        near: false,
+      },
+      {
+        id: 2,
+        x: 1740,
+        y: 410,
+        baseY: 500,
+        angle: -Math.PI * 0.78,
+        length: 80,
+        hasSkylight: true,
+        beamHit: null,
+        near: false,
+      },
+    ],
+    sunTargets: [
+      {
+        id: 1,
+        x: 860,
+        y: 258,
+        r: 30,
+        isCollector: true,
+        label: "COLLECTOR A",
+        lit: false,
+        charge: 0,
+        activatedOnce: false,
+      },
+      {
+        id: 2,
+        x: 2060,
+        y: 258,
+        r: 30,
+        isCollector: true,
+        label: "COLLECTOR B",
+        lit: false,
+        charge: 0,
+        activatedOnce: false,
+      },
+    ],
+    pathwayGates: [],
+    polarityBlocks: [],
+    polarityBridges: [],
+  };
+
   // Floating dust motes in sunbeams
   const motes = Array.from({ length: 42 }, (_, i) => ({
     x: (i * 97) % WORLD_W,
@@ -752,16 +840,16 @@
       phaseNum === 7
         ? LVL2_PHASE_2
         : phaseNum === 6
-        ? LVL2_PHASE_1
-        : phaseNum === 5
-        ? PHASE_5
-        : phaseNum === 4
-        ? PHASE_4
-        : phaseNum === 3
-        ? PHASE_3
-        : phaseNum === 2
-        ? PHASE_2
-        : PHASE_1;
+          ? LVL2_PHASE_1
+          : phaseNum === 5
+            ? PHASE_5
+            : phaseNum === 4
+              ? PHASE_4
+              : phaseNum === 3
+                ? PHASE_3
+                : phaseNum === 2
+                  ? PHASE_2
+                  : PHASE_1;
     activeWorldW = data.worldW;
     platforms = data.platforms.map((p) => ({ ...p }));
     obstacles = data.obstacles.map((o) => ({ ...o }));
@@ -789,17 +877,17 @@
       phaseNum < 5
         ? `Phase ${phaseNum + 1}`
         : phaseNum === 5
-        ? "LVL 2 P1"
-        : phaseNum === 6
-        ? "LVL 2 P2"
-        : "Phase 1";
+          ? "LVL 2 P1"
+          : phaseNum === 6
+            ? "LVL 2 P2"
+            : "Phase 1";
     btnNextPhase.style.display = phaseNum < 7 ? "inline-block" : "none";
     btnNextPhase.textContent =
       phaseNum < 5
         ? `Next: Phase ${phaseNum + 1} →`
         : phaseNum === 5
-        ? "Next: LVL 2 Phase 1 →"
-        : "Next: LVL 2 Phase 2 →";
+          ? "Next: LVL 2 Phase 1 →"
+          : "Next: LVL 2 Phase 2 →";
     elapsed = 0;
     respawns = 0;
     phaseComplete = false;
@@ -811,16 +899,16 @@
       phaseNum === 7
         ? "LVL 2 Phase 2 — Route Sunlight Over the Stone Pillars!"
         : phaseNum === 6
-        ? "LVL 2 Phase 1 — Bounce Sunlight Through Both Mirrors!"
-        : phaseNum === 5
-        ? "Phase 5 — Connect Polarity, Align Mirror & Activate the First Kiln!"
-        : phaseNum === 4
-        ? "Phase 4 — Push Red (+) & Blue (-) Blocks Together!"
-        : phaseNum === 3
-        ? "Phase 3 — Illuminate the First Collector to Open the Pathway"
-        : phaseNum === 2
-        ? "Phase 2 — Rotate the Mirror (Q/E) to Hit the Solar Target"
-        : "Workshop Phase 1 — Reach the Heliostat Gate"
+          ? "LVL 2 Phase 1 — Bounce Sunlight Through Both Mirrors!"
+          : phaseNum === 5
+            ? "Phase 5 — Connect Polarity, Align Mirror & Activate the First Kiln!"
+            : phaseNum === 4
+              ? "Phase 4 — Push Red (+) & Blue (-) Blocks Together!"
+              : phaseNum === 3
+                ? "Phase 3 — Illuminate the First Collector to Open the Pathway"
+                : phaseNum === 2
+                  ? "Phase 2 — Rotate the Mirror (Q/E) to Hit the Solar Target"
+                  : "Workshop Phase 1 — Reach the Heliostat Gate"
     );
     canvas.focus();
   }
@@ -1238,30 +1326,30 @@
         currentPhase === 7
           ? "LVL 2 Phase 2 Complete!"
           : currentPhase === 6
-          ? "LVL 2 Phase 1 Complete!"
-          : currentPhase === 5
-          ? "First Kiln Activated!"
-          : currentPhase === 4
-          ? "Phase 4 Complete"
-          : currentPhase === 3
-          ? "Phase 3 Complete"
-          : currentPhase === 2
-          ? "Phase 2 Complete"
-          : "Phase 1 Complete";
+            ? "LVL 2 Phase 1 Complete!"
+            : currentPhase === 5
+              ? "First Kiln Activated!"
+              : currentPhase === 4
+                ? "Phase 4 Complete"
+                : currentPhase === 3
+                  ? "Phase 3 Complete"
+                  : currentPhase === 2
+                    ? "Phase 2 Complete"
+                    : "Phase 1 Complete";
       completeSubtitle.textContent =
         currentPhase === 7
           ? "You routed the sunbeam around the stone pillars to unlock the gate."
           : currentPhase === 6
-          ? "Sunlight bounced sequentially through both mirrors to power the observatory."
-          : currentPhase === 5
-          ? "Level 1 Complete! The ancient workshop kiln burns with sunlight."
-          : currentPhase === 4
-          ? "Opposite polarity blocks fused into a stable bridge across the kiln."
-          : currentPhase === 3
-          ? "The first energy collector is lit and the inner pathway stands open."
-          : currentPhase === 2
-          ? "You aligned the heliostat beam and unlocked the inner sanctum."
-          : "The workshop heliostat mirror catches the morning sun.";
+            ? "Sunlight bounced sequentially through both mirrors to power the observatory."
+            : currentPhase === 5
+              ? "Level 1 Complete! The ancient workshop kiln burns with sunlight."
+              : currentPhase === 4
+                ? "Opposite polarity blocks fused into a stable bridge across the kiln."
+                : currentPhase === 3
+                  ? "The first energy collector is lit and the inner pathway stands open."
+                  : currentPhase === 2
+                    ? "You aligned the heliostat beam and unlocked the inner sanctum."
+                    : "The workshop heliostat mirror catches the morning sun.";
       sumTime.textContent = formatTime(elapsed);
       sumCheckpoints.textContent = `${checkpoints.filter((c) => c.activated).length} / ${checkpoints.length}`;
       sumRespawns.textContent = String(respawns);
@@ -1660,8 +1748,8 @@
       ctx.fillStyle = t.activatedOnce
         ? "#fff2a6"
         : t.lit
-        ? "#ffd261"
-        : "#3f7d78";
+          ? "#ffd261"
+          : "#3f7d78";
       ctx.beginPath();
       ctx.arc(t.x, t.y, t.r - 4, 0, Math.PI * 2);
       ctx.fill();
@@ -1689,8 +1777,8 @@
         const statusText = t.activatedOnce
           ? "COLLECTOR: ACTIVE"
           : t.lit
-          ? `CHARGING ${Math.round(t.charge * 100)}%`
-          : "COLLECTOR: DORMANT";
+            ? `CHARGING ${Math.round(t.charge * 100)}%`
+            : "COLLECTOR: DORMANT";
         ctx.font = "bold 12px Segoe UI, sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = t.activatedOnce ? "#ffe07d" : t.lit ? "#6be5d8" : "#d8c3a8";
