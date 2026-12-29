@@ -567,6 +567,88 @@
     polarityBridges: [],
   };
 
+  // LVL 2 Phase 2 — Blocked Sunlight (Stone pillars block direct beam; route over them)
+  const LVL2_PHASE_2 = {
+    worldW: 2450,
+    envLabel: "Upper Sun Observatory · Pillar Courtyard",
+    badge: "LVL 2 · PHASE 2",
+    startSpawn: { x: 100, y: 490 },
+    platforms: [
+      { x: 0, y: 560, w: 1280, h: 260, style: "stone" },
+      // Tall stone pillar blocking direct sunlight between Mirror 1 and Target
+      { x: 760, y: 310, w: 72, h: 250, style: "stone" },
+      // Second stone pillar forcing a high arc down to the target
+      { x: 1420, y: 200, w: 72, h: 200, style: "stone" },
+      // Stepping slab across ember pit
+      { x: 1350, y: 520, w: 220, h: 40, style: "slab" },
+      // Exit terrace
+      { x: 1640, y: 500, w: 810, h: 320, style: "stone" },
+      // High wooden balcony for Mirror 2 (above pillar 1)
+      { x: 960, y: 230, w: 220, h: 34, style: "wood" },
+      // Elevated shelf for the Target
+      { x: 1680, y: 410, w: 190, h: 34, style: "wood" },
+    ],
+    obstacles: [
+      { x: 240, y: 516, w: 46, h: 44, kind: "crate" },
+      { x: 1940, y: 456, w: 46, h: 44, kind: "amphora" },
+    ],
+    hazards: [
+      { x: 1280, y: 690, w: 360, h: 130, kind: "embers" },
+    ],
+    pendulums: [],
+    checkpoints: [
+      { id: 1, x: 1680, y: 500, activated: false, pulse: 0 },
+    ],
+    goal: { x: 2240, y: 370, w: 84, h: 130, locked: true },
+    bgPots: [
+      { x: 80, y: 560, s: 1.0, c: "#b55232" },
+      { x: 640, y: 560, s: 0.85, c: "#4ca39c" },
+      { x: 2090, y: 500, s: 1.05, c: "#c97442" },
+    ],
+    mirrors: [
+      {
+        id: 1,
+        x: 420,
+        y: 465,
+        baseY: 560,
+        // Initially aims straight into the blocking stone pillar
+        angle: -Math.PI * 0.75,
+        length: 80,
+        hasSkylight: true,
+        beamHit: null,
+        near: false,
+      },
+      {
+        id: 2,
+        x: 1070,
+        y: 160,
+        baseY: 230,
+        angle: -Math.PI * 0.18,
+        length: 80,
+        hasSkylight: false,
+        incomingDir: null,
+        beamHit: null,
+        near: false,
+      },
+    ],
+    sunTargets: [
+      {
+        id: 1,
+        x: 1775,
+        y: 358,
+        r: 30,
+        isCollector: true,
+        label: "SUN TARGET",
+        lit: false,
+        charge: 0,
+        activatedOnce: false,
+      },
+    ],
+    pathwayGates: [],
+    polarityBlocks: [],
+    polarityBridges: [],
+  };
+
   // Floating dust motes in sunbeams
   const motes = Array.from({ length: 42 }, (_, i) => ({
     x: (i * 97) % WORLD_W,
@@ -667,7 +749,9 @@
   function loadPhase(phaseNum) {
     currentPhase = phaseNum;
     const data =
-      phaseNum === 6
+      phaseNum === 7
+        ? LVL2_PHASE_2
+        : phaseNum === 6
         ? LVL2_PHASE_1
         : phaseNum === 5
         ? PHASE_5
@@ -702,10 +786,20 @@
     hudPhaseBadge.textContent = data.badge;
     envLabel.textContent = data.envLabel;
     btnPhase.textContent =
-      phaseNum < 5 ? `Phase ${phaseNum + 1}` : phaseNum === 5 ? "LVL 2 P1" : "Phase 1";
-    btnNextPhase.style.display = phaseNum < 6 ? "inline-block" : "none";
+      phaseNum < 5
+        ? `Phase ${phaseNum + 1}`
+        : phaseNum === 5
+        ? "LVL 2 P1"
+        : phaseNum === 6
+        ? "LVL 2 P2"
+        : "Phase 1";
+    btnNextPhase.style.display = phaseNum < 7 ? "inline-block" : "none";
     btnNextPhase.textContent =
-      phaseNum < 5 ? `Next: Phase ${phaseNum + 1} →` : "Next: LVL 2 Phase 1 →";
+      phaseNum < 5
+        ? `Next: Phase ${phaseNum + 1} →`
+        : phaseNum === 5
+        ? "Next: LVL 2 Phase 1 →"
+        : "Next: LVL 2 Phase 2 →";
     elapsed = 0;
     respawns = 0;
     phaseComplete = false;
@@ -714,7 +808,9 @@
     respawnAtCheckpoint(true);
     updateHUD();
     showToast(
-      phaseNum === 6
+      phaseNum === 7
+        ? "LVL 2 Phase 2 — Route Sunlight Over the Stone Pillars!"
+        : phaseNum === 6
         ? "LVL 2 Phase 1 — Bounce Sunlight Through Both Mirrors!"
         : phaseNum === 5
         ? "Phase 5 — Connect Polarity, Align Mirror & Activate the First Kiln!"
@@ -1139,7 +1235,9 @@
       sfxComplete();
       spawnParticles(goal.x + goal.w / 2, goal.y + 40, 42, "#ffd97d", 240, 1.1, 140);
       completeTitle.textContent =
-        currentPhase === 6
+        currentPhase === 7
+          ? "LVL 2 Phase 2 Complete!"
+          : currentPhase === 6
           ? "LVL 2 Phase 1 Complete!"
           : currentPhase === 5
           ? "First Kiln Activated!"
@@ -1151,7 +1249,9 @@
           ? "Phase 2 Complete"
           : "Phase 1 Complete";
       completeSubtitle.textContent =
-        currentPhase === 6
+        currentPhase === 7
+          ? "You routed the sunbeam around the stone pillars to unlock the gate."
+          : currentPhase === 6
           ? "Sunlight bounced sequentially through both mirrors to power the observatory."
           : currentPhase === 5
           ? "Level 1 Complete! The ancient workshop kiln burns with sunlight."
@@ -1866,12 +1966,12 @@
   });
 
   btnPhase.addEventListener("click", () => {
-    const next = currentPhase === 6 ? 1 : currentPhase + 1;
+    const next = currentPhase === 7 ? 1 : currentPhase + 1;
     loadPhase(next);
   });
 
   btnNextPhase.addEventListener("click", () => {
-    if (currentPhase < 6) loadPhase(currentPhase + 1);
+    if (currentPhase < 7) loadPhase(currentPhase + 1);
   });
 
   btnRestart.addEventListener("click", resetLevel);
