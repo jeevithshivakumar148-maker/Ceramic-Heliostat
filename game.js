@@ -1,0 +1,991 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  // UI elements
+  const hudCheckpoints = document.getElementById("hud-checkpoints");
+  const hudTime = document.getElementById("hud-time");
+  const hudRespawns = document.getElementById("hud-respawns");
+  const btnMute = document.getElementById("btn-mute");
+  const btnCheckpoint = document.getElementById("btn-checkpoint");
+  const btnRestart = document.getElementById("btn-restart");
+  const btnPlayAgain = document.getElementById("btn-play-again");
+  const overlayComplete = document.getElementById("overlay-complete");
+  const sumTime = document.getElementById("sum-time");
+  const sumCheckpoints = document.getElementById("sum-checkpoints");
+  const sumRespawns = document.getElementById("sum-respawns");
+  const toastEl = document.getElementById("toast");
+
+  const VIEW_W = 1280;
+  const VIEW_H = 720;
+  const WORLD_W = 3600;
+  const WORLD_H = 820;
+
+  // Physics constants
+  const GRAVITY = 1950;
+  const MOVE_SPEED = 320;
+  const GROUND_ACCEL = 2600;
+  const AIR_ACCEL = 1800;
+  const GROUND_FRICTION = 2400;
+  const AIR_FRICTION = 500;
+  const JUMP_VELOCITY = -670;
+  const JUMP_CUT_MULT = 0.5;
+  const COYOTE_TIME = 0.12;
+  const JUMP_BUFFER_TIME = 0.12;
+  const MAX_FALL_SPEED = 980;
+
+  // Sound synthesis (Web Audio API, no external files)
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, endFreq, duration, type = "sine", volume = 0.12) {
+    if (muted) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+    }
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  function sfxJump() {
+    playTone(230, 460, 0.13, "triangle", 0.1);
+  }
+  function sfxLand() {
+    playTone(120, 55, 0.08, "sine", 0.08);
+  }
+  function sfxCheckpoint() {
+    playTone(523.25, 523.25, 0.14, "triangle", 0.12);
+    setTimeout(() => playTone(659.25, 659.25, 0.16, "triangle", 0.12), 70);
+    setTimeout(() => playTone(783.99, 1046.5, 0.28, "sine", 0.11), 150);
+  }
+  function sfxHurt() {
+    playTone(210, 75, 0.22, "sawtooth", 0.09);
+  }
+  function sfxComplete() {
+    [440, 554.37, 659.25, 880].forEach((f, i) => {
+      setTimeout(() => playTone(f, f * 1.02, 0.35, "triangle", 0.11), i * 110);
+    });
+  }
+
+  // Toast helper
+  let toastTimer = null;
+  function showToast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1900);
+  }
+
+  // Input state
+  const keys = {
+    left: false,
+    right: false,
+    jumpHeld: false,
+    jumpPressed: false,
+  };
+
+  function handleKeyDown(e) {
+    const code = e.code;
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(code)) {
+      e.preventDefault();
+    }
+    ensureAudio();
+
+    if (code === "KeyA" || code === "ArrowLeft") keys.left = true;
+    if (code === "KeyD" || code === "ArrowRight") keys.right = true;
+    if (code === "KeyW" || code === "ArrowUp" || code === "Space") {
+      if (!keys.jumpHeld) {
+        keys.jumpPressed = true;
+      }
+      keys.jumpHeld = true;
+    }
+    if (code === "KeyR" && !e.repeat) {
+      respawnAtCheckpoint(false);
+    }
+  }
+
+  function handleKeyUp(e) {
+    const code = e.code;
+    if (code === "KeyA" || code === "ArrowLeft") keys.left = false;
+    if (code === "KeyD" || code === "ArrowRight") keys.right = false;
+    if (code === "KeyW" || code === "ArrowUp" || code === "Space") {
+      keys.jumpHeld = false;
+      if (player.vy < -120) {
+        player.vy *= JUMP_CUT_MULT;
+      }
+    }
+  }
+
+  window.addEventListener("keydown", handleKeyDown, { passive: false });
+  window.addEventListener("keyup", handleKeyUp);
+
+  // Level 1 Phase 1 layout — Ancient Pottery Workshop
+  const platforms = [
+    // Starting courtyard terrace
+    { x: 0, y: 580, w: 520, h: 240, style: "stone" },
+    // Stepping stones over first kiln ember pit
+    { x: 600, y: 540, w: 170, h: 44, style: "slab" },
+    { x: 840, y: 490, w: 170, h: 44, style: "slab" },
+    // Mid-terrace 1 (Checkpoint 1)
+    { x: 1080, y: 520, w: 380, h: 300, style: "stone" },
+    // Elevated potter's shelf ledge
+    { x: 1210, y: 390, w: 150, h: 32, style: "wood" },
+    // Stepped stone arches with amphora obstacles
+    { x: 1540, y: 560, w: 290, h: 260, style: "stone" },
+    { x: 1900, y: 490, w: 210, h: 44, style: "slab" },
+    // Central kiln hall (Checkpoint 2)
+    { x: 2180, y: 530, w: 360, h: 290, style: "stone" },
+    // Narrow stone bridge above ember trench
+    { x: 2620, y: 460, w: 150, h: 38, style: "slab" },
+    { x: 2840, y: 410, w: 150, h: 38, style: "slab" },
+    // High overlook (Checkpoint 3)
+    { x: 3060, y: 470, w: 190, h: 350, style: "stone" },
+    // Final heliostat exit terrace
+    { x: 3250, y: 470, w: 350, h: 350, style: "stone" },
+  ];
+
+  // Solid basic obstacles (stone crates & thick clay plinths)
+  const obstacles = [
+    { x: 330, y: 536, w: 46, h: 44, kind: "crate" },
+    { x: 1585, y: 516, w: 44, h: 44, kind: "crate" },
+    { x: 1710, y: 500, w: 48, h: 60, kind: "amphora" },
+    { x: 2300, y: 486, w: 46, h: 44, kind: "crate" },
+    { x: 2440, y: 486, w: 46, h: 44, kind: "crate" },
+  ];
+
+  // Hazards: ember kiln pits & jagged ceramic shards
+  const hazards = [
+    // Kiln ember pits in the floor gaps
+    { x: 520, y: 690, w: 560, h: 130, kind: "embers" },
+    { x: 1460, y: 690, w: 80, h: 130, kind: "embers" },
+    { x: 1830, y: 690, w: 350, h: 130, kind: "embers" },
+    { x: 2540, y: 690, w: 520, h: 130, kind: "embers" },
+    // Jagged broken ceramic shards on ledges
+    { x: 1645, y: 540, w: 52, h: 20, kind: "shards" },
+    { x: 2365, y: 510, w: 56, h: 20, kind: "shards" },
+  ];
+
+  // Moving swinging bronze kiln lantern (simple dynamic obstacle)
+  const pendulums = [
+    { anchorX: 1995, anchorY: 160, length: 240, angle: 0, speed: 1.9, maxAngle: 0.62, radius: 22 },
+    { anchorX: 2770, anchorY: 120, length: 225, angle: 0.5, speed: 2.2, maxAngle: 0.68, radius: 22 },
+  ];
+
+  // Checkpoints (solar mirror pedestals)
+  const initialCheckpoints = [
+    { id: 1, x: 1185, y: 520, activated: false, pulse: 0 },
+    { id: 2, x: 2245, y: 530, activated: false, pulse: 0 },
+    { id: 3, x: 3120, y: 470, activated: false, pulse: 0 },
+  ];
+  let checkpoints = [];
+
+  // Phase 1 Goal: Grand Heliostat Mirror Gate
+  const goal = { x: 3440, y: 340, w: 84, h: 130 };
+
+  // Decorative background pottery props
+  const bgPots = [
+    { x: 120, y: 580, s: 1.0, c: "#b55232" },
+    { x: 250, y: 580, s: 0.78, c: "#c97442" },
+    { x: 1340, y: 520, s: 1.05, c: "#9d4b31" },
+    { x: 1390, y: 520, s: 0.7, c: "#4ca39c" },
+    { x: 2495, y: 530, s: 0.9, c: "#b9643d" },
+    { x: 3320, y: 470, s: 1.1, c: "#a95031" },
+  ];
+
+  // Floating dust motes in sunbeams
+  const motes = Array.from({ length: 42 }, (_, i) => ({
+    x: (i * 97) % WORLD_W,
+    y: 80 + ((i * 131) % 520),
+    r: 1.4 + (i % 3) * 0.9,
+    speedY: -8 - (i % 5) * 3,
+    drift: (i % 7) * 0.25,
+    phase: i * 1.1,
+  }));
+
+  // Particles
+  let particles = [];
+  function spawnParticles(x, y, count, color, speed = 150, life = 0.45, gravity = 320) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = speed * (0.35 + Math.random() * 0.8);
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 40,
+        size: 2.5 + Math.random() * 3.5,
+        color,
+        life,
+        maxLife: life,
+        gravity,
+      });
+    }
+  }
+
+  // Player state
+  const startSpawn = { x: 140, y: 500 };
+  let activeSpawn = { ...startSpawn };
+  const player = {
+    x: startSpawn.x,
+    y: startSpawn.y,
+    w: 32,
+    h: 48,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    grounded: false,
+    coyoteTimer: 0,
+    jumpBufferTimer: 0,
+    animTime: 0,
+    squashX: 1,
+    squashY: 1,
+    invulnTimer: 0,
+    scarfPoints: [],
+  };
+
+  // Camera & game state
+  const cam = { x: 0, y: 0, shake: 0 };
+  let elapsed = 0;
+  let respawns = 0;
+  let phaseComplete = false;
+  let lastTime = 0;
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function updateHUD() {
+    const lit = checkpoints.filter((c) => c.activated).length;
+    hudCheckpoints.textContent = `${lit} / ${checkpoints.length}`;
+    hudTime.textContent = formatTime(elapsed);
+    hudRespawns.textContent = String(respawns);
+  }
+
+  function resetLevel() {
+    checkpoints = initialCheckpoints.map((c) => ({ ...c, activated: false, pulse: 0 }));
+    activeSpawn = { ...startSpawn };
+    elapsed = 0;
+    respawns = 0;
+    phaseComplete = false;
+    particles = [];
+    overlayComplete.classList.add("hidden");
+    respawnAtCheckpoint(true);
+    updateHUD();
+    showToast("Workshop Phase 1 — Reach the Heliostat Gate");
+    canvas.focus();
+  }
+
+  function respawnAtCheckpoint(silent = false) {
+    player.x = activeSpawn.x;
+    player.y = activeSpawn.y;
+    player.vx = 0;
+    player.vy = 0;
+    player.grounded = false;
+    player.coyoteTimer = 0;
+    player.jumpBufferTimer = 0;
+    player.squashX = 1;
+    player.squashY = 1;
+    player.invulnTimer = silent ? 0 : 0.45;
+    player.scarfPoints = Array.from({ length: 6 }, () => ({
+      x: player.x + player.w / 2,
+      y: player.y + 18,
+    }));
+
+    if (!silent) {
+      respawns++;
+      cam.shake = 7;
+      sfxHurt();
+      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, 16, "#f0b84c", 180, 0.4, 240);
+      showToast("Returned to Checkpoint");
+      updateHUD();
+    }
+  }
+
+  // AABB helper
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function getSolids() {
+    return platforms.concat(obstacles);
+  }
+
+  function update(dt) {
+    if (phaseComplete) return;
+
+    elapsed += dt;
+    if (player.invulnTimer > 0) player.invulnTimer -= dt;
+
+    // Update swinging pendulums
+    for (const p of pendulums) {
+      p.angle = Math.sin(elapsed * p.speed + p.length * 0.01) * p.maxAngle;
+    }
+
+    // Update floating dust motes
+    for (const m of motes) {
+      m.y += m.speedY * dt;
+      m.x += Math.sin(elapsed * 0.9 + m.phase) * m.drift * 20 * dt;
+      if (m.y < 60) {
+        m.y = 620;
+      }
+    }
+
+    // Horizontal input & acceleration
+    const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    if (moveDir !== 0) {
+      player.facing = moveDir;
+      const accel = player.grounded ? GROUND_ACCEL : AIR_ACCEL;
+      player.vx += moveDir * accel * dt;
+      if (Math.abs(player.vx) > MOVE_SPEED) {
+        player.vx = moveDir * MOVE_SPEED;
+      }
+    } else {
+      const fric = player.grounded ? GROUND_FRICTION : AIR_FRICTION;
+      if (Math.abs(player.vx) <= fric * dt) {
+        player.vx = 0;
+      } else {
+        player.vx -= Math.sign(player.vx) * fric * dt;
+      }
+    }
+
+    // Coyote time & jump buffering
+    if (player.grounded) {
+      player.coyoteTimer = COYOTE_TIME;
+    } else {
+      player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+    }
+
+    if (keys.jumpPressed) {
+      player.jumpBufferTimer = JUMP_BUFFER_TIME;
+      keys.jumpPressed = false;
+    } else {
+      player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+    }
+
+    if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
+      player.vy = JUMP_VELOCITY;
+      player.grounded = false;
+      player.coyoteTimer = 0;
+      player.jumpBufferTimer = 0;
+      player.squashX = 0.78;
+      player.squashY = 1.24;
+      sfxJump();
+      spawnParticles(player.x + player.w / 2, player.y + player.h, 7, "#dcc4a4", 90, 0.28, 120);
+    }
+
+    // Gravity
+    player.vy = Math.min(MAX_FALL_SPEED, player.vy + GRAVITY * dt);
+
+    const solids = getSolids();
+    const wasGrounded = player.grounded;
+    const prevVy = player.vy;
+
+    // Move X and resolve collisions
+    player.x += player.vx * dt;
+    if (player.x < 0) {
+      player.x = 0;
+      player.vx = 0;
+    }
+    if (player.x + player.w > WORLD_W) {
+      player.x = WORLD_W - player.w;
+      player.vx = 0;
+    }
+    for (const s of solids) {
+      if (rectsOverlap(player, s)) {
+        if (player.vx > 0) {
+          player.x = s.x - player.w;
+          player.vx = 0;
+        } else if (player.vx < 0) {
+          player.x = s.x + s.w;
+          player.vx = 0;
+        }
+      }
+    }
+
+    // Move Y and resolve collisions
+    player.y += player.vy * dt;
+    player.grounded = false;
+    for (const s of solids) {
+      if (rectsOverlap(player, s)) {
+        if (player.vy > 0) {
+          player.y = s.y - player.h;
+          player.vy = 0;
+          player.grounded = true;
+        } else if (player.vy < 0) {
+          player.y = s.y + s.h;
+          player.vy = 0;
+        }
+      }
+    }
+
+    if (!wasGrounded && player.grounded && prevVy > 180) {
+      player.squashX = 1.22;
+      player.squashY = 0.8;
+      sfxLand();
+      spawnParticles(player.x + player.w / 2, player.y + player.h, 6, "#d9c2a2", 80, 0.26, 180);
+    }
+
+    // Recover squash & stretch smoothly
+    player.squashX += (1 - player.squashX) * Math.min(1, dt * 14);
+    player.squashY += (1 - player.squashY) * Math.min(1, dt * 14);
+
+    if (player.grounded && Math.abs(player.vx) > 20) {
+      player.animTime += dt * (Math.abs(player.vx) / 60);
+    }
+
+    // Scarf trail update
+    const anchorX = player.x + player.w / 2 - player.facing * 4;
+    const anchorY = player.y + 18;
+    if (player.scarfPoints.length > 0) {
+      player.scarfPoints[0].x = anchorX;
+      player.scarfPoints[0].y = anchorY;
+      for (let i = 1; i < player.scarfPoints.length; i++) {
+        const prev = player.scarfPoints[i - 1];
+        const cur = player.scarfPoints[i];
+        cur.x += (prev.x - player.facing * 6 - cur.x) * Math.min(1, dt * 20);
+        cur.y += (prev.y + Math.sin(elapsed * 8 + i) * 1.6 - cur.y) * Math.min(1, dt * 16);
+      }
+    }
+
+    // Checkpoints activation
+    for (const cp of checkpoints) {
+      cp.pulse += dt * 3;
+      const box = { x: cp.x - 24, y: cp.y - 78, w: 48, h: 78 };
+      if (!cp.activated && rectsOverlap(player, box)) {
+        cp.activated = true;
+        activeSpawn = { x: cp.x - player.w / 2, y: cp.y - player.h - 4 };
+        sfxCheckpoint();
+        spawnParticles(cp.x, cp.y - 54, 22, "#f0b84c", 190, 0.65, 160);
+        showToast(`Checkpoint ${cp.id} Lit!`);
+        updateHUD();
+      }
+    }
+
+    // Hazard collisions
+    if (player.y > WORLD_H + 60) {
+      respawnAtCheckpoint(false);
+    } else if (player.invulnTimer <= 0) {
+      for (const h of hazards) {
+        if (rectsOverlap(player, h)) {
+          respawnAtCheckpoint(false);
+          break;
+        }
+      }
+      // Pendulum lantern collision
+      for (const p of pendulums) {
+        const bx = p.anchorX + Math.sin(p.angle) * p.length;
+        const by = p.anchorY + Math.cos(p.angle) * p.length;
+        const nearX = Math.max(player.x, Math.min(bx, player.x + player.w));
+        const nearY = Math.max(player.y, Math.min(by, player.y + player.h));
+        const dist = Math.hypot(bx - nearX, by - nearY);
+        if (dist < p.radius - 3) {
+          respawnAtCheckpoint(false);
+          break;
+        }
+      }
+    }
+
+    // Goal check
+    if (rectsOverlap(player, goal)) {
+      phaseComplete = true;
+      sfxComplete();
+      spawnParticles(goal.x + goal.w / 2, goal.y + 40, 42, "#ffd97d", 240, 1.1, 140);
+      sumTime.textContent = formatTime(elapsed);
+      sumCheckpoints.textContent = `${checkpoints.filter((c) => c.activated).length} / ${checkpoints.length}`;
+      sumRespawns.textContent = String(respawns);
+      overlayComplete.classList.remove("hidden");
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      pt.vy += pt.gravity * dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+    }
+
+    // Smooth camera follow with look-ahead
+    const targetCamX = player.x + player.w / 2 + player.facing * 95 - VIEW_W / 2;
+    const clampedX = Math.max(0, Math.min(WORLD_W - VIEW_W, targetCamX));
+    cam.x += (clampedX - cam.x) * Math.min(1, dt * 6.5);
+    cam.y = 0;
+    if (cam.shake > 0) {
+      cam.shake = Math.max(0, cam.shake - dt * 22);
+    }
+
+    updateHUD();
+  }
+
+  // Drawing functions
+  function drawBackground() {
+    // Warm sunlit vaulted workshop wall
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+    wallGrad.addColorStop(0, "#432c1d");
+    wallGrad.addColorStop(0.55, "#2f1f15");
+    wallGrad.addColorStop(1, "#1b110b");
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    // Distant stone arches (parallax 0.35)
+    const archSpan = 340;
+    const archOffset = -(cam.x * 0.35) % archSpan;
+    ctx.save();
+    for (let x = archOffset - archSpan; x < VIEW_W + archSpan; x += archSpan) {
+      // Recessed warm arch bay
+      ctx.fillStyle = "rgba(25, 16, 10, 0.55)";
+      ctx.beginPath();
+      ctx.moveTo(x + 40, VIEW_H);
+      ctx.lineTo(x + 40, 210);
+      ctx.arc(x + archSpan / 2, 210, archSpan / 2 - 40, Math.PI, 0);
+      ctx.lineTo(x + archSpan - 40, VIEW_H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Pillar edge highlights
+      ctx.fillStyle = "#4d3525";
+      ctx.fillRect(x, 0, 40, VIEW_H);
+      ctx.fillStyle = "rgba(240, 195, 130, 0.08)";
+      ctx.fillRect(x + 34, 0, 6, VIEW_H);
+
+      // Shelves of ancient pottery inside arches
+      const shelfY = [320, 420];
+      for (const sy of shelfY) {
+        ctx.fillStyle = "#3c281b";
+        ctx.fillRect(x + 62, sy, archSpan - 124, 10);
+        // Silhouetted vases
+        for (let k = 0; k < 4; k++) {
+          const vx = x + 88 + k * 54;
+          const vh = 24 + ((k * 7) % 14);
+          ctx.fillStyle = k % 2 === 0 ? "#6b3a26" : "#4b5d5a";
+          ctx.beginPath();
+          ctx.ellipse(vx, sy - vh * 0.45, 10, vh * 0.48, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(vx - 4, sy - vh, 8, vh * 0.35);
+        }
+      }
+    }
+    ctx.restore();
+
+    // Diagonal golden sunbeams from ceiling skylights (parallax 0.5)
+    const beamSpan = 560;
+    const beamOffset = -(cam.x * 0.5) % beamSpan;
+    ctx.save();
+    for (let bx = beamOffset - 200; bx < VIEW_W + 400; bx += beamSpan) {
+      const grad = ctx.createLinearGradient(bx, 0, bx + 200, VIEW_H);
+      grad.addColorStop(0, "rgba(255, 224, 150, 0.16)");
+      grad.addColorStop(0.7, "rgba(240, 184, 76, 0.05)");
+      grad.addColorStop(1, "rgba(240, 184, 76, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(bx, 0);
+      ctx.lineTo(bx + 150, 0);
+      ctx.lineTo(bx + 360, VIEW_H);
+      ctx.lineTo(bx + 140, VIEW_H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawPlatform(p) {
+    if (p.style === "wood") {
+      // Wooden potter's shelf
+      ctx.fillStyle = "#6c4328";
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = "#8a5a38";
+      ctx.fillRect(p.x, p.y, p.w, 8);
+      ctx.strokeStyle = "#3a2112";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+      return;
+    }
+
+    // Carved limestone/sandstone platform
+    const grad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+    grad.addColorStop(0, "#a88b6b");
+    grad.addColorStop(0.22, "#7f654c");
+    grad.addColorStop(1, "#4e3c2c");
+    ctx.fillStyle = grad;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+
+    // Top beveled stone slab
+    ctx.fillStyle = "#cbb08c";
+    ctx.fillRect(p.x, p.y, p.w, 12);
+    // Terracotta trim strip
+    ctx.fillStyle = "#b85c38";
+    ctx.fillRect(p.x, p.y + 12, p.w, 5);
+
+    // Masonry block lines
+    ctx.strokeStyle = "rgba(40, 26, 18, 0.35)";
+    ctx.lineWidth = 2;
+    const blockW = 64;
+    for (let y = p.y + 40; y < p.y + p.h; y += 36) {
+      ctx.beginPath();
+      ctx.moveTo(p.x, y);
+      ctx.lineTo(p.x + p.w, y);
+      ctx.stroke();
+      const rowOffset = Math.floor((y - p.y) / 36) % 2 === 0 ? 0 : blockW / 2;
+      for (let x = p.x + rowOffset; x < p.x + p.w; x += blockW) {
+        ctx.beginPath();
+        ctx.moveTo(x, y - 36);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      }
+    }
+
+    ctx.strokeStyle = "#3a291e";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(p.x, p.y, p.w, p.h);
+  }
+
+  function drawObstacle(o) {
+    if (o.kind === "crate") {
+      ctx.fillStyle = "#8d5836";
+      ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.strokeStyle = "#4b2c19";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(o.x, o.y, o.w, o.h);
+      // Cross brace
+      ctx.beginPath();
+      ctx.moveTo(o.x + 4, o.y + 4);
+      ctx.lineTo(o.x + o.w - 4, o.y + o.h - 4);
+      ctx.moveTo(o.x + o.w - 4, o.y + 4);
+      ctx.lineTo(o.x + 4, o.y + o.h - 4);
+      ctx.stroke();
+    } else if (o.kind === "amphora") {
+      const cx = o.x + o.w / 2;
+      ctx.fillStyle = "#c4623a";
+      ctx.beginPath();
+      ctx.ellipse(cx, o.y + o.h * 0.62, o.w * 0.44, o.h * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(cx - 10, o.y + 6, 20, 22);
+      ctx.fillStyle = "#e08e5a";
+      ctx.fillRect(cx - 13, o.y + 2, 26, 6);
+      // Decorative teal glaze band
+      ctx.fillStyle = "#4ca39c";
+      ctx.fillRect(cx - o.w * 0.4, o.y + o.h * 0.54, o.w * 0.8, 7);
+    }
+  }
+
+  function drawHazard(h) {
+    if (h.kind === "embers") {
+      const pulse = 0.85 + Math.sin(elapsed * 6 + h.x * 0.02) * 0.15;
+      const grad = ctx.createLinearGradient(0, h.y, 0, h.y + h.h);
+      grad.addColorStop(0, `rgba(255, 118, 38, ${0.9 * pulse})`);
+      grad.addColorStop(0.35, "#c43818");
+      grad.addColorStop(1, "#3b0f08");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.w, h.h);
+
+      // Flickering flame crests
+      ctx.fillStyle = "#ffd166";
+      for (let x = h.x + 12; x < h.x + h.w - 12; x += 36) {
+        const fh = 10 + Math.sin(elapsed * 9 + x * 0.1) * 6;
+        ctx.beginPath();
+        ctx.moveTo(x - 10, h.y + 2);
+        ctx.quadraticCurveTo(x, h.y - fh, x + 10, h.y + 2);
+        ctx.fill();
+      }
+    } else if (h.kind === "shards") {
+      const count = Math.floor(h.w / 14);
+      const sw = h.w / count;
+      for (let i = 0; i < count; i++) {
+        ctx.fillStyle = i % 2 === 0 ? "#b84a2d" : "#d96c45";
+        ctx.beginPath();
+        ctx.moveTo(h.x + i * sw, h.y + h.h);
+        ctx.lineTo(h.x + (i + 0.5) * sw, h.y);
+        ctx.lineTo(h.x + (i + 1) * sw, h.y + h.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawPendulum(p) {
+    const bx = p.anchorX + Math.sin(p.angle) * p.length;
+    const by = p.anchorY + Math.cos(p.angle) * p.length;
+
+    // Ceiling mount
+    ctx.fillStyle = "#4d3525";
+    ctx.fillRect(p.anchorX - 16, p.anchorY - 12, 32, 16);
+
+    // Chain
+    ctx.strokeStyle = "#8f7a62";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(p.anchorX, p.anchorY);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+
+    // Glowing bronze kiln lantern
+    const glow = ctx.createRadialGradient(bx, by, 4, bx, by, p.radius * 2.1);
+    glow.addColorStop(0, "rgba(255, 195, 76, 0.7)");
+    glow.addColorStop(1, "rgba(255, 110, 30, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(bx, by, p.radius * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#5c3b20";
+    ctx.beginPath();
+    ctx.arc(bx, by, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffae36";
+    ctx.beginPath();
+    ctx.arc(bx, by, p.radius * 0.58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#2b190d";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  function drawCheckpoint(cp) {
+    // Stone pedestal
+    ctx.fillStyle = "#8e7358";
+    ctx.fillRect(cp.x - 16, cp.y - 34, 32, 34);
+    ctx.fillStyle = "#c9b08e";
+    ctx.fillRect(cp.x - 20, cp.y - 40, 40, 8);
+
+    // Brass heliostat mirror disc
+    const cy = cp.y - 62;
+    if (cp.activated) {
+      const r = 34 + Math.sin(cp.pulse) * 6;
+      const glow = ctx.createRadialGradient(cp.x, cy, 4, cp.x, cy, r);
+      glow.addColorStop(0, "rgba(255, 224, 120, 0.95)");
+      glow.addColorStop(0.5, "rgba(240, 184, 76, 0.38)");
+      glow.addColorStop(1, "rgba(240, 184, 76, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cp.x, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Vertical sunbeam pillar
+      ctx.fillStyle = "rgba(255, 228, 150, 0.14)";
+      ctx.fillRect(cp.x - 14, 0, 28, cy);
+    }
+
+    ctx.fillStyle = cp.activated ? "#ffe07d" : "#6c5d4c";
+    ctx.beginPath();
+    ctx.arc(cp.x, cy, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = cp.activated ? "#d48824" : "#3a2d22";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Support fork
+    ctx.strokeStyle = "#5c4330";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cp.x, cp.y - 40);
+    ctx.lineTo(cp.x, cp.y - 48);
+    ctx.stroke();
+  }
+
+  function drawGoal() {
+    const cx = goal.x + goal.w / 2;
+    const baseY = goal.y + goal.h;
+
+    // Archway pillars
+    ctx.fillStyle = "#c9b08e";
+    ctx.fillRect(goal.x, goal.y, 16, goal.h);
+    ctx.fillRect(goal.x + goal.w - 16, goal.y, 16, goal.h);
+    ctx.fillRect(goal.x - 10, goal.y - 16, goal.w + 20, 20);
+
+    // Radiant portal glow
+    const portalGrad = ctx.createRadialGradient(cx, goal.y + 62, 6, cx, goal.y + 62, 68);
+    portalGrad.addColorStop(0, "rgba(255, 240, 175, 0.92)");
+    portalGrad.addColorStop(0.55, "rgba(76, 163, 156, 0.48)");
+    portalGrad.addColorStop(1, "rgba(76, 163, 156, 0)");
+    ctx.fillStyle = portalGrad;
+    ctx.fillRect(goal.x + 14, goal.y + 4, goal.w - 28, goal.h - 4);
+
+    // Rotating sun disc crest
+    ctx.save();
+    ctx.translate(cx, goal.y - 26);
+    ctx.rotate(elapsed * 0.6);
+    ctx.fillStyle = "#f0b84c";
+    ctx.beginPath();
+    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 8; i++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-2, -24, 4, 7);
+    }
+    ctx.restore();
+
+    // Base step
+    ctx.fillStyle = "#a88b6b";
+    ctx.fillRect(goal.x - 8, baseY - 6, goal.w + 16, 8);
+  }
+
+  function drawBgPots() {
+    for (const pot of bgPots) {
+      ctx.save();
+      ctx.translate(pot.x, pot.y);
+      ctx.scale(pot.s, pot.s);
+      ctx.fillStyle = pot.c;
+      ctx.beginPath();
+      ctx.ellipse(0, -18, 15, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(-7, -40, 14, 12);
+      ctx.fillStyle = "rgba(0,0,0,0.2)";
+      ctx.fillRect(-14, -22, 28, 4);
+      ctx.restore();
+    }
+  }
+
+  function drawPlayer() {
+    // Scarf trail
+    if (player.scarfPoints.length > 1) {
+      ctx.strokeStyle = "#4ca39c";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(player.scarfPoints[0].x, player.scarfPoints[0].y);
+      for (let i = 1; i < player.scarfPoints.length; i++) {
+        ctx.lineTo(player.scarfPoints[i].x, player.scarfPoints[i].y);
+      }
+      ctx.stroke();
+    }
+
+    const blink = player.invulnTimer > 0 && Math.floor(elapsed * 18) % 2 === 0;
+    if (blink) return;
+
+    const footX = player.x + player.w / 2;
+    const footY = player.y + player.h;
+
+    ctx.save();
+    ctx.translate(footX, footY);
+    ctx.scale(player.squashX, player.squashY);
+
+    // Legs (animated run cycle)
+    const swing = player.grounded && Math.abs(player.vx) > 20 ? Math.sin(player.animTime * 2) * 7 : 0;
+    ctx.fillStyle = "#3a261a";
+    ctx.fillRect(-9 + swing * 0.5, -14, 7, 14);
+    ctx.fillRect(2 - swing * 0.5, -14, 7, 14);
+
+    // Terracotta tunic body
+    ctx.fillStyle = "#d46a3f";
+    ctx.beginPath();
+    ctx.roundRect(-13, -34, 26, 23, 5);
+    ctx.fill();
+    // Woven gold belt
+    ctx.fillStyle = "#f0b84c";
+    ctx.fillRect(-13, -18, 26, 4);
+
+    // Head
+    ctx.fillStyle = "#f0c9a2";
+    ctx.beginPath();
+    ctx.arc(0, -40, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Headband / clay artisan cap
+    ctx.fillStyle = "#4ca39c";
+    ctx.fillRect(-10, -47, 20, 5);
+
+    // Eye facing direction
+    ctx.fillStyle = "#2b1b12";
+    ctx.fillRect(player.facing > 0 ? 3 : -6, -42, 3, 4);
+
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+
+    drawBackground();
+
+    const shakeX = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake * 2 : 0;
+    const shakeY = cam.shake > 0 ? (Math.random() - 0.5) * cam.shake * 2 : 0;
+
+    ctx.save();
+    ctx.translate(-Math.round(cam.x) + shakeX, -Math.round(cam.y) + shakeY);
+
+    drawBgPots();
+    platforms.forEach(drawPlatform);
+    obstacles.forEach(drawObstacle);
+    hazards.forEach(drawHazard);
+    pendulums.forEach(drawPendulum);
+    checkpoints.forEach(drawCheckpoint);
+    drawGoal();
+    drawPlayer();
+
+    // Dust motes
+    ctx.fillStyle = "rgba(255, 232, 175, 0.45)";
+    for (const m of motes) {
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Particles
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  function loop(now) {
+    if (!lastTime) lastTime = now;
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // UI buttons
+  btnMute.addEventListener("click", () => {
+    muted = !muted;
+    btnMute.textContent = muted ? "🔇" : "🔊";
+    canvas.focus();
+  });
+
+  btnCheckpoint.addEventListener("click", () => {
+    respawnAtCheckpoint(false);
+    canvas.focus();
+  });
+
+  btnRestart.addEventListener("click", resetLevel);
+  btnPlayAgain.addEventListener("click", resetLevel);
+
+  // Start
+  resetLevel();
+  requestAnimationFrame(loop);
+})();
