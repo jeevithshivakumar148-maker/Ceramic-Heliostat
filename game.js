@@ -9,6 +9,8 @@
   const hudCheckpoints = document.getElementById("hud-checkpoints");
   const hudTime = document.getElementById("hud-time");
   const hudRespawns = document.getElementById("hud-respawns");
+  const hudCollectorWrap = document.getElementById("hud-collector-wrap");
+  const hudCollector = document.getElementById("hud-collector");
   const btnPhase = document.getElementById("btn-phase");
   const btnMute = document.getElementById("btn-mute");
   const btnCheckpoint = document.getElementById("btn-checkpoint");
@@ -166,6 +168,7 @@
   let bgPots = [];
   let mirrors = [];
   let sunTargets = [];
+  let pathwayGates = [];
   let activeWorldW = WORLD_W;
 
   const PHASE_1 = {
@@ -281,6 +284,81 @@
         activatedOnce: false,
       },
     ],
+    pathwayGates: [],
+  };
+
+  // Phase 3 — Activate the First Collector (Energy Collector + Unlocking Pathway Gate)
+  const PHASE_3 = {
+    worldW: 2450,
+    envLabel: "Ancient Pottery Workshop · Collector Atrium",
+    badge: "LVL 1 · PHASE 3",
+    startSpawn: { x: 110, y: 490 },
+    platforms: [
+      { x: 0, y: 560, w: 760, h: 260, style: "stone" },
+      { x: 830, y: 520, w: 200, h: 40, style: "slab" },
+      { x: 1090, y: 520, w: 560, h: 300, style: "stone" },
+      // Elevated alcove hosting the First Energy Collector
+      { x: 1180, y: 340, w: 240, h: 34, style: "wood" },
+      // Unlocked inner pathway after the stone seal gate
+      { x: 1710, y: 520, w: 740, h: 300, style: "stone" },
+      // Ceiling lip above the stone seal gate
+      { x: 1580, y: 0, w: 68, h: 290, style: "stone" },
+    ],
+    obstacles: [
+      { x: 250, y: 516, w: 46, h: 44, kind: "crate" },
+      { x: 1470, y: 476, w: 46, h: 44, kind: "amphora" },
+    ],
+    hazards: [
+      { x: 760, y: 690, w: 330, h: 130, kind: "embers" },
+      { x: 1650, y: 690, w: 60, h: 130, kind: "embers" },
+    ],
+    pendulums: [],
+    checkpoints: [
+      { id: 1, x: 1140, y: 520, activated: false, pulse: 0 },
+    ],
+    goal: { x: 2260, y: 390, w: 84, h: 130, locked: false },
+    bgPots: [
+      { x: 95, y: 560, s: 1.0, c: "#b55232" },
+      { x: 680, y: 560, s: 0.85, c: "#4ca39c" },
+      { x: 1860, y: 520, s: 1.05, c: "#c97442" },
+      { x: 2150, y: 520, s: 0.9, c: "#4ca39c" },
+    ],
+    mirrors: [
+      {
+        id: 1,
+        x: 490,
+        y: 465,
+        baseY: 560,
+        angle: -Math.PI * 0.72,
+        length: 80,
+        beamHit: null,
+        near: false,
+      },
+    ],
+    sunTargets: [
+      {
+        id: 1,
+        x: 1300,
+        y: 288,
+        r: 32,
+        isCollector: true,
+        label: "FIRST COLLECTOR",
+        lit: false,
+        charge: 0,
+        activatedOnce: false,
+      },
+    ],
+    pathwayGates: [
+      {
+        x: 1588,
+        y: 290,
+        baseY: 290,
+        w: 52,
+        h: 230,
+        open: false,
+        openProgress: 0,
+      },
+    ],
   };
 
   // Floating dust motes in sunbeams
@@ -352,11 +430,28 @@
     hudCheckpoints.textContent = `${lit} / ${checkpoints.length}`;
     hudTime.textContent = formatTime(elapsed);
     hudRespawns.textContent = String(respawns);
+
+    const collector = sunTargets.find((t) => t.isCollector);
+    if (collector) {
+      hudCollectorWrap.style.display = "flex";
+      if (collector.activatedOnce) {
+        hudCollector.textContent = "ACTIVE";
+        hudCollector.style.color = "#ffe07d";
+      } else if (collector.lit) {
+        hudCollector.textContent = `${Math.round(collector.charge * 100)}%`;
+        hudCollector.style.color = "#6be5d8";
+      } else {
+        hudCollector.textContent = "DORMANT";
+        hudCollector.style.color = "#b59d82";
+      }
+    } else {
+      hudCollectorWrap.style.display = "none";
+    }
   }
 
   function loadPhase(phaseNum) {
     currentPhase = phaseNum;
-    const data = phaseNum === 2 ? PHASE_2 : PHASE_1;
+    const data = phaseNum === 3 ? PHASE_3 : phaseNum === 2 ? PHASE_2 : PHASE_1;
     activeWorldW = data.worldW;
     platforms = data.platforms.map((p) => ({ ...p }));
     obstacles = data.obstacles.map((o) => ({ ...o }));
@@ -368,11 +463,13 @@
     bgPots = data.bgPots.map((p) => ({ ...p }));
     mirrors = data.mirrors.map((m) => ({ ...m, beamHit: null, near: false }));
     sunTargets = data.sunTargets.map((t) => ({ ...t, lit: false, charge: 0, activatedOnce: false }));
+    pathwayGates = (data.pathwayGates || []).map((g) => ({ ...g }));
     activeSpawn = { ...data.startSpawn };
     hudPhaseBadge.textContent = data.badge;
     envLabel.textContent = data.envLabel;
-    btnPhase.textContent = phaseNum === 1 ? "Phase 2" : "Phase 1";
-    btnNextPhase.style.display = phaseNum === 1 ? "inline-block" : "none";
+    btnPhase.textContent = phaseNum === 1 ? "Phase 2" : phaseNum === 2 ? "Phase 3" : "Phase 1";
+    btnNextPhase.style.display = phaseNum < 3 ? "inline-block" : "none";
+    btnNextPhase.textContent = phaseNum === 1 ? "Next: Phase 2 →" : "Next: Phase 3 →";
     elapsed = 0;
     respawns = 0;
     phaseComplete = false;
@@ -381,7 +478,9 @@
     respawnAtCheckpoint(true);
     updateHUD();
     showToast(
-      phaseNum === 2
+      phaseNum === 3
+        ? "Phase 3 — Illuminate the First Collector to Open the Pathway"
+        : phaseNum === 2
         ? "Phase 2 — Rotate the Mirror (Q/E) to Hit the Solar Target"
         : "Workshop Phase 1 — Reach the Heliostat Gate"
     );
@@ -424,7 +523,8 @@
   }
 
   function getSolids() {
-    return platforms.concat(obstacles);
+    const activeGates = pathwayGates.filter((g) => g.openProgress < 0.85);
+    return platforms.concat(obstacles, activeGates);
   }
 
   function update(dt) {
@@ -664,19 +764,32 @@
       m.beamHit = { x: hitX, y: hitY, hitTarget };
     }
 
-    // Charge solar targets & unlock goal gate
+    // Charge solar targets / collectors & unlock goal gate or pathway gate
     for (const t of sunTargets) {
       if (t.lit) {
-        t.charge = Math.min(1, t.charge + dt * 1.4);
+        t.charge = Math.min(1, t.charge + dt * 1.15);
         if (t.charge >= 1 && !t.activatedOnce) {
           t.activatedOnce = true;
-          goal.locked = false;
           sfxCheckpoint();
-          spawnParticles(t.x, t.y, 28, "#ffe07d", 200, 0.7, 120);
-          showToast("Target Aligned! Heliostat Gate Unlocked!");
+          spawnParticles(t.x, t.y, 32, "#ffe07d", 220, 0.8, 120);
+          if (t.isCollector) {
+            for (const g of pathwayGates) g.open = true;
+            showToast("First Collector Activated! Pathway Unlocked!");
+          } else {
+            goal.locked = false;
+            showToast("Target Aligned! Heliostat Gate Unlocked!");
+          }
         }
       } else if (!t.activatedOnce) {
-        t.charge = Math.max(0, t.charge - dt * 0.7);
+        t.charge = Math.max(0, t.charge - dt * 0.65);
+      }
+    }
+
+    // Animate pathway seal gates sliding upward
+    for (const g of pathwayGates) {
+      if (g.open && g.openProgress < 1) {
+        g.openProgress = Math.min(1, g.openProgress + dt * 0.85);
+        g.y = g.baseY - g.h * g.openProgress;
       }
     }
 
@@ -685,9 +798,16 @@
       phaseComplete = true;
       sfxComplete();
       spawnParticles(goal.x + goal.w / 2, goal.y + 40, 42, "#ffd97d", 240, 1.1, 140);
-      completeTitle.textContent = currentPhase === 2 ? "Phase 2 Complete" : "Phase 1 Complete";
+      completeTitle.textContent =
+        currentPhase === 3
+          ? "Phase 3 Complete"
+          : currentPhase === 2
+          ? "Phase 2 Complete"
+          : "Phase 1 Complete";
       completeSubtitle.textContent =
-        currentPhase === 2
+        currentPhase === 3
+          ? "The first energy collector is lit and the inner pathway stands open."
+          : currentPhase === 2
           ? "You aligned the heliostat beam and unlocked the inner sanctum."
           : "The workshop heliostat mirror catches the morning sun.";
       sumTime.textContent = formatTime(elapsed);
@@ -1101,13 +1221,58 @@
         ctx.stroke();
       }
       if (t.activatedOnce) {
-        const glow = ctx.createRadialGradient(t.x, t.y, 6, t.x, t.y, 58);
-        glow.addColorStop(0, "rgba(255, 232, 130, 0.7)");
+        const glow = ctx.createRadialGradient(t.x, t.y, 6, t.x, t.y, 62);
+        glow.addColorStop(0, "rgba(255, 232, 130, 0.78)");
         glow.addColorStop(1, "rgba(255, 232, 130, 0)");
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(t.x, t.y, 58, 0, Math.PI * 2);
+        ctx.arc(t.x, t.y, 62, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // In-world activation status label for Energy Collector
+      if (t.isCollector) {
+        const statusText = t.activatedOnce
+          ? "COLLECTOR: ACTIVE"
+          : t.lit
+          ? `CHARGING ${Math.round(t.charge * 100)}%`
+          : "COLLECTOR: DORMANT";
+        ctx.font = "bold 12px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = t.activatedOnce ? "#ffe07d" : t.lit ? "#6be5d8" : "#d8c3a8";
+        ctx.fillText(statusText, t.x, t.y - t.r - 18);
+      }
+    }
+
+    // Draw energy conduit & sliding stone seal gates
+    for (const g of pathwayGates) {
+      // Conduit line from collector to gate
+      const col = sunTargets.find((t) => t.isCollector);
+      if (col) {
+        ctx.save();
+        ctx.strokeStyle = col.activatedOnce ? "#ffe07d" : "rgba(120, 96, 76, 0.55)";
+        ctx.lineWidth = col.activatedOnce ? 6 : 4;
+        ctx.beginPath();
+        ctx.moveTo(col.x, col.y + col.r + 22);
+        ctx.lineTo(g.x + g.w / 2, col.y + col.r + 22);
+        ctx.lineTo(g.x + g.w / 2, g.baseY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (g.openProgress < 1) {
+        ctx.fillStyle = "#5d4736";
+        ctx.fillRect(g.x, g.y, g.w, g.h);
+        ctx.strokeStyle = g.open ? "#ffe07d" : "#2f2118";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(g.x, g.y, g.w, g.h);
+
+        // Carved seal emblem
+        ctx.strokeStyle = g.open ? "#ffe07d" : "#b85c38";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(g.x + g.w / 2, g.y + g.h / 2, 13, 0, Math.PI * 2);
+        ctx.stroke();
       }
     }
   }
@@ -1299,11 +1464,12 @@
   });
 
   btnPhase.addEventListener("click", () => {
-    loadPhase(currentPhase === 1 ? 2 : 1);
+    const next = currentPhase === 1 ? 2 : currentPhase === 2 ? 3 : 1;
+    loadPhase(next);
   });
 
   btnNextPhase.addEventListener("click", () => {
-    loadPhase(2);
+    loadPhase(currentPhase === 1 ? 2 : 3);
   });
 
   btnRestart.addEventListener("click", resetLevel);
