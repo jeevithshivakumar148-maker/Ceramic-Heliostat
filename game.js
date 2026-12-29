@@ -782,6 +782,98 @@
     ],
   };
 
+  // LVL 2 Phase 5 — The Mirror Gate (Multiple mirrors + Twin collectors + Polarity bridge)
+  const LVL2_PHASE_5 = {
+    worldW: 2800,
+    envLabel: "Upper Sun Observatory · The Mirror Gate",
+    badge: "LVL 2 · PHASE 5",
+    startSpawn: { x: 100, y: 490 },
+    platforms: [
+      // Terrace 1: Polarity blocks + Mirror 1 + Collector A
+      { x: 0, y: 560, w: 1020, h: 260, style: "stone" },
+      { x: 620, y: 310, w: 200, h: 34, style: "wood" },
+      // Wide gap (1020..1360) bridged by connecting the polarity blocks
+      // Terrace 2: Mirror 2 + Collector B + Main Mirror Gate
+      { x: 1360, y: 540, w: 1440, h: 280, style: "stone" },
+      // Stone pillar partially blocking direct line to Collector B
+      { x: 1920, y: 390, w: 60, h: 150, style: "stone" },
+      { x: 2060, y: 310, w: 200, h: 34, style: "wood" },
+    ],
+    obstacles: [
+      { x: 180, y: 516, w: 46, h: 44, kind: "crate" },
+      { x: 2420, y: 496, w: 46, h: 44, kind: "amphora" },
+    ],
+    hazards: [
+      { x: 1020, y: 690, w: 340, h: 130, kind: "embers" },
+    ],
+    pendulums: [],
+    checkpoints: [
+      { id: 1, x: 1420, y: 540, activated: false, pulse: 0 },
+    ],
+    goal: { x: 2580, y: 410, w: 84, h: 130, locked: true },
+    bgPots: [
+      { x: 75, y: 560, s: 1.0, c: "#b55232" },
+      { x: 960, y: 560, s: 0.9, c: "#4ca39c" },
+      { x: 2340, y: 540, s: 1.15, c: "#c97442" },
+    ],
+    mirrors: [
+      {
+        id: 1,
+        x: 360,
+        y: 465,
+        baseY: 560,
+        angle: -Math.PI * 0.72,
+        length: 80,
+        hasSkylight: true,
+        beamHit: null,
+        near: false,
+      },
+      {
+        id: 2,
+        x: 1700,
+        y: 445,
+        baseY: 540,
+        angle: -Math.PI * 0.76,
+        length: 80,
+        hasSkylight: true,
+        beamHit: null,
+        near: false,
+      },
+    ],
+    sunTargets: [
+      {
+        id: 1,
+        x: 720,
+        y: 258,
+        r: 30,
+        isCollector: true,
+        label: "COLLECTOR A",
+        lit: false,
+        charge: 0,
+        activatedOnce: false,
+      },
+      {
+        id: 2,
+        x: 2160,
+        y: 258,
+        r: 30,
+        isCollector: true,
+        label: "COLLECTOR B",
+        lit: false,
+        charge: 0,
+        activatedOnce: false,
+      },
+    ],
+    pathwayGates: [],
+    polarityBlocks: [
+      { id: "mg_r", pairId: 1, x: 540, y: 504, w: 56, h: 56, vx: 0, vy: 0, polarity: "+", connected: false },
+      { id: "mg_b", pairId: 1, x: 760, y: 504, w: 56, h: 56, vx: 0, vy: 0, polarity: "-", connected: false },
+    ],
+    polarityBridges: [
+      { pairId: 1, x: 1020, y: 536, w: 340, h: 28, active: false },
+    ],
+  };
+
   // Floating dust motes in sunbeams
   const motes = Array.from({ length: 42 }, (_, i) => ({
     x: (i * 97) % WORLD_W,
@@ -882,7 +974,9 @@
   function loadPhase(phaseNum) {
     currentPhase = phaseNum;
     const data =
-      phaseNum === 9
+      phaseNum === 10
+        ? LVL2_PHASE_5
+        : phaseNum === 9
         ? LVL2_PHASE_4
         : phaseNum === 8
         ? LVL2_PHASE_3
@@ -933,8 +1027,10 @@
               ? "LVL 2 P3"
               : phaseNum === 8
                 ? "LVL 2 P4"
-                : "Phase 1";
-    btnNextPhase.style.display = phaseNum < 9 ? "inline-block" : "none";
+                : phaseNum === 9
+                  ? "LVL 2 P5"
+                  : "Phase 1";
+    btnNextPhase.style.display = phaseNum < 10 ? "inline-block" : "none";
     btnNextPhase.textContent =
       phaseNum < 5
         ? `Next: Phase ${phaseNum + 1} →`
@@ -944,7 +1040,9 @@
             ? "Next: LVL 2 Phase 2 →"
             : phaseNum === 7
               ? "Next: LVL 2 Phase 3 →"
-              : "Next: LVL 2 Phase 4 →";
+              : phaseNum === 8
+                ? "Next: LVL 2 Phase 4 →"
+                : "Next: LVL 2 Phase 5 →";
     elapsed = 0;
     respawns = 0;
     phaseComplete = false;
@@ -953,7 +1051,9 @@
     respawnAtCheckpoint(true);
     updateHUD();
     showToast(
-      phaseNum === 9
+      phaseNum === 10
+        ? "LVL 2 Phase 5 — Activate Both Collectors & Complete the Bridge!"
+        : phaseNum === 9
         ? "LVL 2 Phase 4 — Connect Both Pairs of Polarity Blocks to Bridge the Chasm!"
         : phaseNum === 8
         ? "LVL 2 Phase 3 — Activate Both Twin Collectors!"
@@ -1368,15 +1468,19 @@
       }
     }
 
-    // In Phase 5, unlock the First Kiln Gate only after ALL objectives are completed
-    if (currentPhase === 5 && goal.locked) {
+    // In Phase 5 (LVL 1) and LVL 2 Phase 5 (phase 10), unlock the main gate only after ALL objectives are completed
+    if ((currentPhase === 5 || currentPhase === 10) && goal.locked) {
       const polarityDone = polarityBridges.every((b) => b.active);
       const collectorDone = sunTargets.every((t) => t.activatedOnce);
       if (polarityDone && collectorDone) {
         goal.locked = false;
         sfxCheckpoint();
         spawnParticles(goal.x + goal.w / 2, goal.y + 50, 34, "#ffe07d", 220, 0.9, 120);
-        showToast("All Objectives Complete! First Kiln Gate Activated!");
+        showToast(
+          currentPhase === 10
+            ? "All Objectives Complete! The Mirror Gate Is Unlocked!"
+            : "All Objectives Complete! First Kiln Gate Activated!"
+        );
       }
     }
 
@@ -1386,7 +1490,9 @@
       sfxComplete();
       spawnParticles(goal.x + goal.w / 2, goal.y + 40, 42, "#ffd97d", 240, 1.1, 140);
       completeTitle.textContent =
-        currentPhase === 9
+        currentPhase === 10
+          ? "The Mirror Gate Unlocked!"
+          : currentPhase === 9
           ? "LVL 2 Phase 4 Complete!"
           : currentPhase === 8
           ? "LVL 2 Phase 3 Complete!"
@@ -1404,7 +1510,9 @@
                     ? "Phase 2 Complete"
                     : "Phase 1 Complete";
       completeSubtitle.textContent =
-        currentPhase === 9
+        currentPhase === 10
+          ? "Level 2 Complete! Both collectors and the polarity bridge opened the Mirror Gate."
+          : currentPhase === 9
           ? "Both wide chasms were bridged by opposite polarity pairs."
           : currentPhase === 8
           ? "Both twin collectors are lit and humming with solar power."
@@ -2125,12 +2233,12 @@
   });
 
   btnPhase.addEventListener("click", () => {
-    const next = currentPhase === 9 ? 1 : currentPhase + 1;
+    const next = currentPhase === 10 ? 1 : currentPhase + 1;
     loadPhase(next);
   });
 
   btnNextPhase.addEventListener("click", () => {
-    if (currentPhase < 9) loadPhase(currentPhase + 1);
+    if (currentPhase < 10) loadPhase(currentPhase + 1);
   });
 
   btnRestart.addEventListener("click", resetLevel);
