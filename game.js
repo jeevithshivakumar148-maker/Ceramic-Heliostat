@@ -5,18 +5,24 @@
   const ctx = canvas.getContext("2d");
 
   // UI elements
+  const hudPhaseBadge = document.getElementById("hud-phase-badge");
   const hudCheckpoints = document.getElementById("hud-checkpoints");
   const hudTime = document.getElementById("hud-time");
   const hudRespawns = document.getElementById("hud-respawns");
+  const btnPhase = document.getElementById("btn-phase");
   const btnMute = document.getElementById("btn-mute");
   const btnCheckpoint = document.getElementById("btn-checkpoint");
   const btnRestart = document.getElementById("btn-restart");
   const btnPlayAgain = document.getElementById("btn-play-again");
+  const btnNextPhase = document.getElementById("btn-next-phase");
   const overlayComplete = document.getElementById("overlay-complete");
+  const completeTitle = document.getElementById("complete-title");
+  const completeSubtitle = document.getElementById("complete-subtitle");
   const sumTime = document.getElementById("sum-time");
   const sumCheckpoints = document.getElementById("sum-checkpoints");
   const sumRespawns = document.getElementById("sum-respawns");
   const toastEl = document.getElementById("toast");
+  const envLabel = document.getElementById("env-label");
 
   const VIEW_W = 1280;
   const VIEW_H = 720;
@@ -105,6 +111,8 @@
     right: false,
     jumpHeld: false,
     jumpPressed: false,
+    rotLeft: false,
+    rotRight: false,
   };
 
   function handleKeyDown(e) {
@@ -116,6 +124,8 @@
 
     if (code === "KeyA" || code === "ArrowLeft") keys.left = true;
     if (code === "KeyD" || code === "ArrowRight") keys.right = true;
+    if (code === "KeyQ") keys.rotLeft = true;
+    if (code === "KeyE") keys.rotRight = true;
     if (code === "KeyW" || code === "ArrowUp" || code === "Space") {
       if (!keys.jumpHeld) {
         keys.jumpPressed = true;
@@ -131,6 +141,8 @@
     const code = e.code;
     if (code === "KeyA" || code === "ArrowLeft") keys.left = false;
     if (code === "KeyD" || code === "ArrowRight") keys.right = false;
+    if (code === "KeyQ") keys.rotLeft = false;
+    if (code === "KeyE") keys.rotRight = false;
     if (code === "KeyW" || code === "ArrowUp" || code === "Space") {
       keys.jumpHeld = false;
       if (player.vy < -120) {
@@ -142,78 +154,134 @@
   window.addEventListener("keydown", handleKeyDown, { passive: false });
   window.addEventListener("keyup", handleKeyUp);
 
-  // Level 1 Phase 1 layout — Ancient Pottery Workshop
-  const platforms = [
-    // Starting courtyard terrace
-    { x: 0, y: 580, w: 520, h: 240, style: "stone" },
-    // Stepping stones over first kiln ember pit
-    { x: 600, y: 540, w: 170, h: 44, style: "slab" },
-    { x: 840, y: 490, w: 170, h: 44, style: "slab" },
-    // Mid-terrace 1 (Checkpoint 1)
-    { x: 1080, y: 520, w: 380, h: 300, style: "stone" },
-    // Elevated potter's shelf ledge
-    { x: 1210, y: 390, w: 150, h: 32, style: "wood" },
-    // Stepped stone arches with amphora obstacles
-    { x: 1540, y: 560, w: 290, h: 260, style: "stone" },
-    { x: 1900, y: 490, w: 210, h: 44, style: "slab" },
-    // Central kiln hall (Checkpoint 2)
-    { x: 2180, y: 530, w: 360, h: 290, style: "stone" },
-    // Narrow stone bridge above ember trench
-    { x: 2620, y: 460, w: 150, h: 38, style: "slab" },
-    { x: 2840, y: 410, w: 150, h: 38, style: "slab" },
-    // High overlook (Checkpoint 3)
-    { x: 3060, y: 470, w: 190, h: 350, style: "stone" },
-    // Final heliostat exit terrace
-    { x: 3250, y: 470, w: 350, h: 350, style: "stone" },
-  ];
-
-  // Solid basic obstacles (stone crates & thick clay plinths)
-  const obstacles = [
-    { x: 330, y: 536, w: 46, h: 44, kind: "crate" },
-    { x: 1585, y: 516, w: 44, h: 44, kind: "crate" },
-    { x: 1710, y: 500, w: 48, h: 60, kind: "amphora" },
-    { x: 2300, y: 486, w: 46, h: 44, kind: "crate" },
-    { x: 2440, y: 486, w: 46, h: 44, kind: "crate" },
-  ];
-
-  // Hazards: ember kiln pits & jagged ceramic shards
-  const hazards = [
-    // Kiln ember pits in the floor gaps
-    { x: 520, y: 690, w: 560, h: 130, kind: "embers" },
-    { x: 1460, y: 690, w: 80, h: 130, kind: "embers" },
-    { x: 1830, y: 690, w: 350, h: 130, kind: "embers" },
-    { x: 2540, y: 690, w: 520, h: 130, kind: "embers" },
-    // Jagged broken ceramic shards on ledges
-    { x: 1645, y: 540, w: 52, h: 20, kind: "shards" },
-    { x: 2365, y: 510, w: 56, h: 20, kind: "shards" },
-  ];
-
-  // Moving swinging bronze kiln lantern (simple dynamic obstacle)
-  const pendulums = [
-    { anchorX: 1995, anchorY: 160, length: 240, angle: 0, speed: 1.9, maxAngle: 0.62, radius: 22 },
-    { anchorX: 2770, anchorY: 120, length: 225, angle: 0.5, speed: 2.2, maxAngle: 0.68, radius: 22 },
-  ];
-
-  // Checkpoints (solar mirror pedestals)
-  const initialCheckpoints = [
-    { id: 1, x: 1185, y: 520, activated: false, pulse: 0 },
-    { id: 2, x: 2245, y: 530, activated: false, pulse: 0 },
-    { id: 3, x: 3120, y: 470, activated: false, pulse: 0 },
-  ];
+  // Active phase data
+  let currentPhase = 1;
+  let platforms = [];
+  let obstacles = [];
+  let hazards = [];
+  let pendulums = [];
+  let initialCheckpoints = [];
   let checkpoints = [];
+  let goal = { x: 3440, y: 340, w: 84, h: 130, locked: false };
+  let bgPots = [];
+  let mirrors = [];
+  let sunTargets = [];
+  let activeWorldW = WORLD_W;
 
-  // Phase 1 Goal: Grand Heliostat Mirror Gate
-  const goal = { x: 3440, y: 340, w: 84, h: 130 };
+  const PHASE_1 = {
+    worldW: 3600,
+    envLabel: "Ancient Pottery Workshop · Sunlit Kiln Wing",
+    badge: "LVL 1 · PHASE 1",
+    startSpawn: { x: 140, y: 500 },
+    platforms: [
+      { x: 0, y: 580, w: 520, h: 240, style: "stone" },
+      { x: 600, y: 540, w: 170, h: 44, style: "slab" },
+      { x: 840, y: 490, w: 170, h: 44, style: "slab" },
+      { x: 1080, y: 520, w: 380, h: 300, style: "stone" },
+      { x: 1210, y: 390, w: 150, h: 32, style: "wood" },
+      { x: 1540, y: 560, w: 290, h: 260, style: "stone" },
+      { x: 1900, y: 490, w: 210, h: 44, style: "slab" },
+      { x: 2180, y: 530, w: 360, h: 290, style: "stone" },
+      { x: 2620, y: 460, w: 150, h: 38, style: "slab" },
+      { x: 2840, y: 410, w: 150, h: 38, style: "slab" },
+      { x: 3060, y: 470, w: 190, h: 350, style: "stone" },
+      { x: 3250, y: 470, w: 350, h: 350, style: "stone" },
+    ],
+    obstacles: [
+      { x: 330, y: 536, w: 46, h: 44, kind: "crate" },
+      { x: 1585, y: 516, w: 44, h: 44, kind: "crate" },
+      { x: 1710, y: 500, w: 48, h: 60, kind: "amphora" },
+      { x: 2300, y: 486, w: 46, h: 44, kind: "crate" },
+      { x: 2440, y: 486, w: 46, h: 44, kind: "crate" },
+    ],
+    hazards: [
+      { x: 520, y: 690, w: 560, h: 130, kind: "embers" },
+      { x: 1460, y: 690, w: 80, h: 130, kind: "embers" },
+      { x: 1830, y: 690, w: 350, h: 130, kind: "embers" },
+      { x: 2540, y: 690, w: 520, h: 130, kind: "embers" },
+      { x: 1645, y: 540, w: 52, h: 20, kind: "shards" },
+      { x: 2365, y: 510, w: 56, h: 20, kind: "shards" },
+    ],
+    pendulums: [
+      { anchorX: 1995, anchorY: 160, length: 240, angle: 0, speed: 1.9, maxAngle: 0.62, radius: 22 },
+      { anchorX: 2770, anchorY: 120, length: 225, angle: 0.5, speed: 2.2, maxAngle: 0.68, radius: 22 },
+    ],
+    checkpoints: [
+      { id: 1, x: 1185, y: 520, activated: false, pulse: 0 },
+      { id: 2, x: 2245, y: 530, activated: false, pulse: 0 },
+      { id: 3, x: 3120, y: 470, activated: false, pulse: 0 },
+    ],
+    goal: { x: 3440, y: 340, w: 84, h: 130, locked: false },
+    bgPots: [
+      { x: 120, y: 580, s: 1.0, c: "#b55232" },
+      { x: 250, y: 580, s: 0.78, c: "#c97442" },
+      { x: 1340, y: 520, s: 1.05, c: "#9d4b31" },
+      { x: 1390, y: 520, s: 0.7, c: "#4ca39c" },
+      { x: 2495, y: 530, s: 0.9, c: "#b9643d" },
+      { x: 3320, y: 470, s: 1.1, c: "#a95031" },
+    ],
+    mirrors: [],
+    sunTargets: [],
+  };
 
-  // Decorative background pottery props
-  const bgPots = [
-    { x: 120, y: 580, s: 1.0, c: "#b55232" },
-    { x: 250, y: 580, s: 0.78, c: "#c97442" },
-    { x: 1340, y: 520, s: 1.05, c: "#9d4b31" },
-    { x: 1390, y: 520, s: 0.7, c: "#4ca39c" },
-    { x: 2495, y: 530, s: 0.9, c: "#b9643d" },
-    { x: 3320, y: 470, s: 1.1, c: "#a95031" },
-  ];
+  // Phase 2 — Sunlit Mirror Hall (Rotatable Heliostat Mirror + Solar Target)
+  const PHASE_2 = {
+    worldW: 2100,
+    envLabel: "Ancient Pottery Workshop · Sunlit Mirror Hall",
+    badge: "LVL 1 · PHASE 2",
+    startSpawn: { x: 120, y: 490 },
+    platforms: [
+      { x: 0, y: 560, w: 720, h: 260, style: "stone" },
+      { x: 800, y: 520, w: 220, h: 40, style: "slab" },
+      { x: 1090, y: 490, w: 500, h: 330, style: "stone" },
+      { x: 1650, y: 490, w: 450, h: 330, style: "stone" },
+      // Elevated target terrace
+      { x: 1210, y: 310, w: 220, h: 34, style: "wood" },
+    ],
+    obstacles: [
+      { x: 260, y: 516, w: 44, h: 44, kind: "crate" },
+      { x: 1500, y: 446, w: 46, h: 44, kind: "amphora" },
+    ],
+    hazards: [
+      { x: 720, y: 690, w: 370, h: 130, kind: "embers" },
+      { x: 1590, y: 690, w: 60, h: 130, kind: "embers" },
+    ],
+    pendulums: [],
+    checkpoints: [
+      { id: 1, x: 1140, y: 490, activated: false, pulse: 0 },
+    ],
+    goal: { x: 1890, y: 360, w: 84, h: 130, locked: true },
+    bgPots: [
+      { x: 90, y: 560, s: 1.0, c: "#b55232" },
+      { x: 640, y: 560, s: 0.85, c: "#4ca39c" },
+      { x: 1740, y: 490, s: 1.0, c: "#a95031" },
+    ],
+    // Mirror mounted on pedestal; skylight beam shines straight down from y=0
+    mirrors: [
+      {
+        id: 1,
+        x: 520,
+        y: 465,
+        baseY: 560,
+        // Normal angle in radians (starts pointing slightly too steep, rotate with Q/E to hit target)
+        angle: -Math.PI * 0.68,
+        length: 78,
+        beamHit: null,
+        near: false,
+      },
+    ],
+    sunTargets: [
+      {
+        id: 1,
+        x: 1320,
+        y: 262,
+        r: 28,
+        lit: false,
+        charge: 0,
+        activatedOnce: false,
+      },
+    ],
+  };
 
   // Floating dust motes in sunbeams
   const motes = Array.from({ length: 42 }, (_, i) => ({
@@ -286,9 +354,25 @@
     hudRespawns.textContent = String(respawns);
   }
 
-  function resetLevel() {
+  function loadPhase(phaseNum) {
+    currentPhase = phaseNum;
+    const data = phaseNum === 2 ? PHASE_2 : PHASE_1;
+    activeWorldW = data.worldW;
+    platforms = data.platforms.map((p) => ({ ...p }));
+    obstacles = data.obstacles.map((o) => ({ ...o }));
+    hazards = data.hazards.map((h) => ({ ...h }));
+    pendulums = data.pendulums.map((p) => ({ ...p }));
+    initialCheckpoints = data.checkpoints.map((c) => ({ ...c }));
     checkpoints = initialCheckpoints.map((c) => ({ ...c, activated: false, pulse: 0 }));
-    activeSpawn = { ...startSpawn };
+    goal = { ...data.goal };
+    bgPots = data.bgPots.map((p) => ({ ...p }));
+    mirrors = data.mirrors.map((m) => ({ ...m, beamHit: null, near: false }));
+    sunTargets = data.sunTargets.map((t) => ({ ...t, lit: false, charge: 0, activatedOnce: false }));
+    activeSpawn = { ...data.startSpawn };
+    hudPhaseBadge.textContent = data.badge;
+    envLabel.textContent = data.envLabel;
+    btnPhase.textContent = phaseNum === 1 ? "Phase 2" : "Phase 1";
+    btnNextPhase.style.display = phaseNum === 1 ? "inline-block" : "none";
     elapsed = 0;
     respawns = 0;
     phaseComplete = false;
@@ -296,8 +380,16 @@
     overlayComplete.classList.add("hidden");
     respawnAtCheckpoint(true);
     updateHUD();
-    showToast("Workshop Phase 1 — Reach the Heliostat Gate");
+    showToast(
+      phaseNum === 2
+        ? "Phase 2 — Rotate the Mirror (Q/E) to Hit the Solar Target"
+        : "Workshop Phase 1 — Reach the Heliostat Gate"
+    );
     canvas.focus();
+  }
+
+  function resetLevel() {
+    loadPhase(currentPhase);
   }
 
   function respawnAtCheckpoint(silent = false) {
@@ -411,8 +503,8 @@
       player.x = 0;
       player.vx = 0;
     }
-    if (player.x + player.w > WORLD_W) {
-      player.x = WORLD_W - player.w;
+    if (player.x + player.w > activeWorldW) {
+      player.x = activeWorldW - player.w;
       player.vx = 0;
     }
     for (const s of solids) {
@@ -510,11 +602,94 @@
       }
     }
 
+    // Update rotatable heliostat mirrors & raycast reflected sunlight
+    for (const t of sunTargets) t.lit = false;
+    for (const m of mirrors) {
+      const dist = Math.hypot(player.x + player.w / 2 - m.x, player.y + player.h / 2 - m.y);
+      m.near = dist < 110;
+      if (m.near) {
+        const rotDir = (keys.rotRight ? 1 : 0) - (keys.rotLeft ? 1 : 0);
+        if (rotDir !== 0) {
+          m.angle += rotDir * 1.15 * dt;
+          // Clamp mirror rotation so it stays useful
+          m.angle = Math.max(-Math.PI * 0.92, Math.min(-Math.PI * 0.08, m.angle));
+        }
+      }
+
+      // Incoming sunlight ray travels straight down: (0, 1)
+      // Mirror surface normal: (cos(angle), sin(angle))
+      const nx = Math.cos(m.angle);
+      const ny = Math.sin(m.angle);
+      const dot = 0 * nx + 1 * ny;
+      const rx = 0 - 2 * dot * nx;
+      const ry = 1 - 2 * dot * ny;
+      const maxLen = 1400;
+      let hitX = m.x + rx * maxLen;
+      let hitY = m.y + ry * maxLen;
+      let hitTarget = null;
+
+      // Step raymarch for clean collision with solids & solar targets
+      const steps = 140;
+      const stepLen = maxLen / steps;
+      for (let i = 1; i <= steps; i++) {
+        const px = m.x + rx * (i * stepLen);
+        const py = m.y + ry * (i * stepLen);
+        if (px < 0 || px > activeWorldW || py < 0 || py > WORLD_H) {
+          hitX = px;
+          hitY = py;
+          break;
+        }
+        let stopped = false;
+        for (const t of sunTargets) {
+          if (Math.hypot(px - t.x, py - t.y) <= t.r + 4) {
+            hitX = px;
+            hitY = py;
+            hitTarget = t;
+            t.lit = true;
+            stopped = true;
+            break;
+          }
+        }
+        if (stopped) break;
+        for (const s of solids) {
+          if (px >= s.x && px <= s.x + s.w && py >= s.y && py <= s.y + s.h) {
+            hitX = px;
+            hitY = py;
+            stopped = true;
+            break;
+          }
+        }
+        if (stopped) break;
+      }
+      m.beamHit = { x: hitX, y: hitY, hitTarget };
+    }
+
+    // Charge solar targets & unlock goal gate
+    for (const t of sunTargets) {
+      if (t.lit) {
+        t.charge = Math.min(1, t.charge + dt * 1.4);
+        if (t.charge >= 1 && !t.activatedOnce) {
+          t.activatedOnce = true;
+          goal.locked = false;
+          sfxCheckpoint();
+          spawnParticles(t.x, t.y, 28, "#ffe07d", 200, 0.7, 120);
+          showToast("Target Aligned! Heliostat Gate Unlocked!");
+        }
+      } else if (!t.activatedOnce) {
+        t.charge = Math.max(0, t.charge - dt * 0.7);
+      }
+    }
+
     // Goal check
-    if (rectsOverlap(player, goal)) {
+    if (!goal.locked && rectsOverlap(player, goal)) {
       phaseComplete = true;
       sfxComplete();
       spawnParticles(goal.x + goal.w / 2, goal.y + 40, 42, "#ffd97d", 240, 1.1, 140);
+      completeTitle.textContent = currentPhase === 2 ? "Phase 2 Complete" : "Phase 1 Complete";
+      completeSubtitle.textContent =
+        currentPhase === 2
+          ? "You aligned the heliostat beam and unlocked the inner sanctum."
+          : "The workshop heliostat mirror catches the morning sun.";
       sumTime.textContent = formatTime(elapsed);
       sumCheckpoints.textContent = `${checkpoints.filter((c) => c.activated).length} / ${checkpoints.length}`;
       sumRespawns.textContent = String(respawns);
@@ -536,7 +711,7 @@
 
     // Smooth camera follow with look-ahead
     const targetCamX = player.x + player.w / 2 + player.facing * 95 - VIEW_W / 2;
-    const clampedX = Math.max(0, Math.min(WORLD_W - VIEW_W, targetCamX));
+    const clampedX = Math.max(0, Math.min(Math.max(0, activeWorldW - VIEW_W), targetCamX));
     cam.x += (clampedX - cam.x) * Math.min(1, dt * 6.5);
     cam.y = 0;
     if (cam.shake > 0) {
@@ -811,6 +986,132 @@
     ctx.stroke();
   }
 
+  function drawMirrorsAndTargets() {
+    for (const m of mirrors) {
+      // Incoming sunlight shaft from ceiling skylight
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 226, 130, 0.35)";
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      ctx.moveTo(m.x, 0);
+      ctx.lineTo(m.x, m.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 245, 195, 0.9)";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(m.x, 0);
+      ctx.lineTo(m.x, m.y);
+      ctx.stroke();
+
+      // Reflected beam
+      if (m.beamHit) {
+        ctx.strokeStyle = m.beamHit.hitTarget
+          ? "rgba(255, 232, 120, 0.65)"
+          : "rgba(255, 215, 110, 0.38)";
+        ctx.lineWidth = m.beamHit.hitTarget ? 20 : 14;
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(m.beamHit.x, m.beamHit.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#fff8d6";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(m.beamHit.x, m.beamHit.y);
+        ctx.stroke();
+
+        // Impact sparkle
+        ctx.fillStyle = "rgba(255, 240, 170, 0.85)";
+        ctx.beginPath();
+        ctx.arc(m.beamHit.x, m.beamHit.y, 8 + Math.sin(elapsed * 12) * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Stone pedestal
+      ctx.fillStyle = "#8e7358";
+      ctx.fillRect(m.x - 20, m.y + 8, 40, m.baseY - (m.y + 8));
+      ctx.fillStyle = "#c9b08e";
+      ctx.fillRect(m.x - 26, m.baseY - 12, 52, 12);
+
+      // Proximity ring
+      if (m.near) {
+        ctx.strokeStyle = "rgba(240, 184, 76, 0.65)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 58, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#ffe9b8";
+        ctx.font = "bold 13px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("[Q] / [E] Rotate Mirror", m.x, m.y - 68);
+      }
+
+      // Rotatable mirror disc (tangent to normal angle)
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.rotate(m.angle + Math.PI / 2);
+      ctx.fillStyle = "#5c3b20";
+      ctx.fillRect(-m.length / 2 - 4, -8, m.length + 8, 16);
+      ctx.fillStyle = "#bfe8e4";
+      ctx.fillRect(-m.length / 2, -5, m.length, 6);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-m.length / 2 + 4, -4, m.length - 8, 2);
+      ctx.restore();
+
+      // Pivot bolt
+      ctx.fillStyle = "#f0b84c";
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const t of sunTargets) {
+      // Target mount
+      ctx.fillStyle = "#6c523c";
+      ctx.fillRect(t.x - 8, t.y + t.r, 16, 22);
+
+      // Outer ceramic sun ring
+      ctx.fillStyle = t.activatedOnce ? "#f0b84c" : "#8b5a3c";
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r + 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Inner crystal receptor
+      ctx.fillStyle = t.activatedOnce
+        ? "#fff2a6"
+        : t.lit
+        ? "#ffd261"
+        : "#3f7d78";
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r - 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Charge arc indicator
+      if (t.charge > 0 && t.charge < 1) {
+        ctx.strokeStyle = "#fff4bd";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r + 12, -Math.PI / 2, -Math.PI / 2 + t.charge * Math.PI * 2);
+        ctx.stroke();
+      }
+      if (t.activatedOnce) {
+        const glow = ctx.createRadialGradient(t.x, t.y, 6, t.x, t.y, 58);
+        glow.addColorStop(0, "rgba(255, 232, 130, 0.7)");
+        glow.addColorStop(1, "rgba(255, 232, 130, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, 58, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
   function drawGoal() {
     const cx = goal.x + goal.w / 2;
     const baseY = goal.y + goal.h;
@@ -821,13 +1122,27 @@
     ctx.fillRect(goal.x + goal.w - 16, goal.y, 16, goal.h);
     ctx.fillRect(goal.x - 10, goal.y - 16, goal.w + 20, 20);
 
-    // Radiant portal glow
+    // Radiant portal glow (dimmed if locked)
     const portalGrad = ctx.createRadialGradient(cx, goal.y + 62, 6, cx, goal.y + 62, 68);
-    portalGrad.addColorStop(0, "rgba(255, 240, 175, 0.92)");
-    portalGrad.addColorStop(0.55, "rgba(76, 163, 156, 0.48)");
-    portalGrad.addColorStop(1, "rgba(76, 163, 156, 0)");
+    if (goal.locked) {
+      portalGrad.addColorStop(0, "rgba(120, 90, 75, 0.55)");
+      portalGrad.addColorStop(1, "rgba(40, 26, 20, 0)");
+    } else {
+      portalGrad.addColorStop(0, "rgba(255, 240, 175, 0.92)");
+      portalGrad.addColorStop(0.55, "rgba(76, 163, 156, 0.48)");
+      portalGrad.addColorStop(1, "rgba(76, 163, 156, 0)");
+    }
     ctx.fillStyle = portalGrad;
     ctx.fillRect(goal.x + 14, goal.y + 4, goal.w - 28, goal.h - 4);
+
+    if (goal.locked) {
+      ctx.fillStyle = "rgba(35, 22, 16, 0.72)";
+      ctx.fillRect(goal.x + 16, goal.y + 4, goal.w - 32, goal.h - 4);
+      ctx.fillStyle = "#d99f59";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("LOCKED", cx, goal.y + 70);
+    }
 
     // Rotating sun disc crest
     ctx.save();
@@ -938,6 +1253,7 @@
     hazards.forEach(drawHazard);
     pendulums.forEach(drawPendulum);
     checkpoints.forEach(drawCheckpoint);
+    drawMirrorsAndTargets();
     drawGoal();
     drawPlayer();
 
@@ -982,10 +1298,18 @@
     canvas.focus();
   });
 
+  btnPhase.addEventListener("click", () => {
+    loadPhase(currentPhase === 1 ? 2 : 1);
+  });
+
+  btnNextPhase.addEventListener("click", () => {
+    loadPhase(2);
+  });
+
   btnRestart.addEventListener("click", resetLevel);
   btnPlayAgain.addEventListener("click", resetLevel);
 
   // Start
-  resetLevel();
+  loadPhase(1);
   requestAnimationFrame(loop);
 })();
