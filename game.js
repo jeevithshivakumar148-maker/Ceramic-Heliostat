@@ -11,6 +11,8 @@
   const hudRespawns = document.getElementById("hud-respawns");
   const hudCollectorWrap = document.getElementById("hud-collector-wrap");
   const hudCollector = document.getElementById("hud-collector");
+  const hudPolarityWrap = document.getElementById("hud-polarity-wrap");
+  const hudPolarity = document.getElementById("hud-polarity");
   const btnPhase = document.getElementById("btn-phase");
   const btnMute = document.getElementById("btn-mute");
   const btnCheckpoint = document.getElementById("btn-checkpoint");
@@ -169,6 +171,8 @@
   let mirrors = [];
   let sunTargets = [];
   let pathwayGates = [];
+  let polarityBlocks = [];
+  let polarityBridges = [];
   let activeWorldW = WORLD_W;
 
   const PHASE_1 = {
@@ -359,6 +363,51 @@
         openProgress: 0,
       },
     ],
+    polarityBlocks: [],
+    polarityBridges: [],
+  };
+
+  // Phase 4 — Discover Polarity Blocks (Red + and Blue - movable blocks that connect)
+  const PHASE_4 = {
+    worldW: 2250,
+    envLabel: "Ancient Pottery Workshop · Polarity Kiln Chamber",
+    badge: "LVL 1 · PHASE 4",
+    startSpawn: { x: 110, y: 490 },
+    platforms: [
+      { x: 0, y: 560, w: 690, h: 260, style: "stone" },
+      // Gap between 690 and 970 bridged when red (+) and blue (-) blocks connect!
+      { x: 970, y: 560, w: 540, h: 260, style: "stone" },
+      { x: 1580, y: 520, w: 670, h: 300, style: "stone" },
+    ],
+    obstacles: [
+      { x: 240, y: 516, w: 46, h: 44, kind: "crate" },
+    ],
+    hazards: [
+      { x: 690, y: 690, w: 280, h: 130, kind: "embers" },
+      { x: 1510, y: 690, w: 70, h: 130, kind: "embers" },
+    ],
+    pendulums: [],
+    checkpoints: [
+      { id: 1, x: 1030, y: 560, activated: false, pulse: 0 },
+    ],
+    goal: { x: 2040, y: 390, w: 84, h: 130, locked: false },
+    bgPots: [
+      { x: 90, y: 560, s: 1.0, c: "#b55232" },
+      { x: 1460, y: 560, s: 0.9, c: "#4ca39c" },
+      { x: 1920, y: 520, s: 1.05, c: "#c97442" },
+    ],
+    mirrors: [],
+    sunTargets: [],
+    pathwayGates: [],
+    // Pushable red (+) and blue (-) polarity blocks
+    polarityBlocks: [
+      { id: "r1", x: 380, y: 504, w: 56, h: 56, vx: 0, vy: 0, polarity: "+", connected: false },
+      { id: "b1", x: 560, y: 504, w: 56, h: 56, vx: 0, vy: 0, polarity: "-", connected: false },
+    ],
+    // Stable bridge platform created when opposite polarity blocks connect
+    polarityBridges: [
+      { x: 690, y: 548, w: 280, h: 28, active: false },
+    ],
   };
 
   // Floating dust motes in sunbeams
@@ -447,11 +496,27 @@
     } else {
       hudCollectorWrap.style.display = "none";
     }
+
+    if (polarityBridges.length > 0) {
+      hudPolarityWrap.style.display = "flex";
+      const linked = polarityBridges.filter((b) => b.active).length;
+      hudPolarity.textContent = `${linked} / ${polarityBridges.length}`;
+      hudPolarity.style.color = linked === polarityBridges.length ? "#ffe07d" : "#7ec8ff";
+    } else {
+      hudPolarityWrap.style.display = "none";
+    }
   }
 
   function loadPhase(phaseNum) {
     currentPhase = phaseNum;
-    const data = phaseNum === 3 ? PHASE_3 : phaseNum === 2 ? PHASE_2 : PHASE_1;
+    const data =
+      phaseNum === 4
+        ? PHASE_4
+        : phaseNum === 3
+        ? PHASE_3
+        : phaseNum === 2
+        ? PHASE_2
+        : PHASE_1;
     activeWorldW = data.worldW;
     platforms = data.platforms.map((p) => ({ ...p }));
     obstacles = data.obstacles.map((o) => ({ ...o }));
@@ -464,12 +529,16 @@
     mirrors = data.mirrors.map((m) => ({ ...m, beamHit: null, near: false }));
     sunTargets = data.sunTargets.map((t) => ({ ...t, lit: false, charge: 0, activatedOnce: false }));
     pathwayGates = (data.pathwayGates || []).map((g) => ({ ...g }));
+    polarityBlocks = (data.polarityBlocks || []).map((b) => ({ ...b, vx: 0, vy: 0, connected: false }));
+    polarityBridges = (data.polarityBridges || []).map((b) => ({ ...b, active: false }));
     activeSpawn = { ...data.startSpawn };
     hudPhaseBadge.textContent = data.badge;
     envLabel.textContent = data.envLabel;
-    btnPhase.textContent = phaseNum === 1 ? "Phase 2" : phaseNum === 2 ? "Phase 3" : "Phase 1";
-    btnNextPhase.style.display = phaseNum < 3 ? "inline-block" : "none";
-    btnNextPhase.textContent = phaseNum === 1 ? "Next: Phase 2 →" : "Next: Phase 3 →";
+    btnPhase.textContent =
+      phaseNum === 1 ? "Phase 2" : phaseNum === 2 ? "Phase 3" : phaseNum === 3 ? "Phase 4" : "Phase 1";
+    btnNextPhase.style.display = phaseNum < 4 ? "inline-block" : "none";
+    btnNextPhase.textContent =
+      phaseNum === 1 ? "Next: Phase 2 →" : phaseNum === 2 ? "Next: Phase 3 →" : "Next: Phase 4 →";
     elapsed = 0;
     respawns = 0;
     phaseComplete = false;
@@ -478,7 +547,9 @@
     respawnAtCheckpoint(true);
     updateHUD();
     showToast(
-      phaseNum === 3
+      phaseNum === 4
+        ? "Phase 4 — Push Red (+) & Blue (-) Blocks Together!"
+        : phaseNum === 3
         ? "Phase 3 — Illuminate the First Collector to Open the Pathway"
         : phaseNum === 2
         ? "Phase 2 — Rotate the Mirror (Q/E) to Hit the Solar Target"
@@ -524,7 +595,8 @@
 
   function getSolids() {
     const activeGates = pathwayGates.filter((g) => g.openProgress < 0.85);
-    return platforms.concat(obstacles, activeGates);
+    const activeBridges = polarityBridges.filter((b) => b.active);
+    return platforms.concat(obstacles, activeGates, activeBridges, polarityBlocks);
   }
 
   function update(dt) {
@@ -609,12 +681,67 @@
     }
     for (const s of solids) {
       if (rectsOverlap(player, s)) {
-        if (player.vx > 0) {
-          player.x = s.x - player.w;
-          player.vx = 0;
-        } else if (player.vx < 0) {
-          player.x = s.x + s.w;
-          player.vx = 0;
+        // Pushable polarity blocks move horizontally when player pushes them
+        if (s.polarity && !s.connected && player.grounded) {
+          const pushSpeed = 145;
+          if (player.vx > 0) {
+            s.x += pushSpeed * dt;
+            player.x = s.x - player.w;
+          } else if (player.vx < 0) {
+            s.x -= pushSpeed * dt;
+            player.x = s.x + s.w;
+          }
+          s.x = Math.max(0, Math.min(activeWorldW - s.w, s.x));
+        } else {
+          if (player.vx > 0) {
+            player.x = s.x - player.w;
+            player.vx = 0;
+          } else if (player.vx < 0) {
+            player.x = s.x + s.w;
+            player.vx = 0;
+          }
+        }
+      }
+    }
+
+    // Update polarity block gravity & check opposite polarity connections
+    for (const b of polarityBlocks) {
+      b.vy = Math.min(MAX_FALL_SPEED, b.vy + GRAVITY * dt);
+      b.y += b.vy * dt;
+      for (const p of platforms) {
+        if (rectsOverlap(b, p) && b.vy > 0) {
+          b.y = p.y - b.h;
+          b.vy = 0;
+        }
+      }
+    }
+    for (let i = 0; i < polarityBlocks.length; i++) {
+      for (let j = i + 1; j < polarityBlocks.length; j++) {
+        const a = polarityBlocks[i];
+        const b = polarityBlocks[j];
+        if (a.polarity !== b.polarity && (!a.connected || !b.connected)) {
+          const cxA = a.x + a.w / 2;
+          const cyA = a.y + a.h / 2;
+          const cxB = b.x + b.w / 2;
+          const cyB = b.y + b.h / 2;
+          const dist = Math.hypot(cxA - cxB, cyA - cyB);
+          if (dist < 76) {
+            a.connected = true;
+            b.connected = true;
+            // Snap neatly side by side
+            const midX = (cxA + cxB) / 2;
+            if (cxA <= cxB) {
+              a.x = midX - a.w;
+              b.x = midX;
+            } else {
+              b.x = midX - b.w;
+              a.x = midX;
+            }
+            for (const br of polarityBridges) br.active = true;
+            sfxCheckpoint();
+            spawnParticles(midX, Math.min(cyA, cyB), 26, "#a8e6ff", 190, 0.75, 110);
+            showToast("Polarity Connected! Stable Platform Formed!");
+          }
         }
       }
     }
@@ -799,13 +926,17 @@
       sfxComplete();
       spawnParticles(goal.x + goal.w / 2, goal.y + 40, 42, "#ffd97d", 240, 1.1, 140);
       completeTitle.textContent =
-        currentPhase === 3
+        currentPhase === 4
+          ? "Phase 4 Complete"
+          : currentPhase === 3
           ? "Phase 3 Complete"
           : currentPhase === 2
           ? "Phase 2 Complete"
           : "Phase 1 Complete";
       completeSubtitle.textContent =
-        currentPhase === 3
+        currentPhase === 4
+          ? "Opposite polarity blocks fused into a stable bridge across the kiln."
+          : currentPhase === 3
           ? "The first energy collector is lit and the inner pathway stands open."
           : currentPhase === 2
           ? "You aligned the heliostat beam and unlocked the inner sanctum."
@@ -1401,6 +1532,53 @@
     ctx.restore();
   }
 
+  function drawPolarity() {
+    // Draw bridge outline or active stable platform
+    for (const br of polarityBridges) {
+      if (br.active) {
+        const grad = ctx.createLinearGradient(br.x, br.y, br.x + br.w, br.y);
+        grad.addColorStop(0, "#d94f4f");
+        grad.addColorStop(0.5, "#f0e6ff");
+        grad.addColorStop(1, "#3b82d6");
+        ctx.fillStyle = grad;
+        ctx.fillRect(br.x, br.y, br.w, br.h);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(br.x, br.y, br.w, br.h);
+      } else {
+        ctx.save();
+        ctx.strokeStyle = "rgba(180, 210, 255, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 8]);
+        ctx.strokeRect(br.x, br.y, br.w, br.h);
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(215, 225, 240, 0.55)";
+        ctx.font = "bold 11px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("CONNECT (+) & (-)", br.x + br.w / 2, br.y + 18);
+        ctx.restore();
+      }
+    }
+
+    // Draw polarity blocks
+    for (const b of polarityBlocks) {
+      const isPos = b.polarity === "+";
+      ctx.fillStyle = isPos ? "#c8433a" : "#326fc2";
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = b.connected ? "#ffe07d" : isPos ? "#ff9e96" : "#9ecbff";
+      ctx.lineWidth = b.connected ? 4 : 3;
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+      // Polarity symbol
+      ctx.fillStyle = "#fff8f0";
+      ctx.font = "bold 30px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(b.polarity, b.x + b.w / 2, b.y + b.h / 2 + 2);
+      ctx.textBaseline = "alphabetic";
+    }
+  }
+
   function draw() {
     ctx.clearRect(0, 0, VIEW_W, VIEW_H);
 
@@ -1419,6 +1597,7 @@
     pendulums.forEach(drawPendulum);
     checkpoints.forEach(drawCheckpoint);
     drawMirrorsAndTargets();
+    drawPolarity();
     drawGoal();
     drawPlayer();
 
@@ -1464,12 +1643,12 @@
   });
 
   btnPhase.addEventListener("click", () => {
-    const next = currentPhase === 1 ? 2 : currentPhase === 2 ? 3 : 1;
+    const next = currentPhase === 4 ? 1 : currentPhase + 1;
     loadPhase(next);
   });
 
   btnNextPhase.addEventListener("click", () => {
-    loadPhase(currentPhase === 1 ? 2 : 3);
+    if (currentPhase < 4) loadPhase(currentPhase + 1);
   });
 
   btnRestart.addEventListener("click", resetLevel);
