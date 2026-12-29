@@ -410,6 +410,88 @@
     ],
   };
 
+  // Phase 5 — First Kiln Activation (Polarity Bridge + Mirror Alignment + Sunlight Collector)
+  const PHASE_5 = {
+    worldW: 2650,
+    envLabel: "Ancient Pottery Workshop · Grand First Kiln",
+    badge: "LVL 1 · PHASE 5",
+    startSpawn: { x: 100, y: 490 },
+    platforms: [
+      // Entry terrace with pushable polarity blocks
+      { x: 0, y: 560, w: 680, h: 260, style: "stone" },
+      // Gap 680..940 bridged by connecting red (+) and blue (-) blocks
+      { x: 940, y: 560, w: 720, h: 260, style: "stone" },
+      // Elevated shelf holding the Kiln Energy Collector
+      { x: 1350, y: 340, w: 240, h: 34, style: "wood" },
+      // Ceiling lip above the stone seal gate
+      { x: 1680, y: 0, w: 68, h: 300, style: "stone" },
+      // Final Grand Kiln terrace
+      { x: 1740, y: 520, w: 910, h: 300, style: "stone" },
+    ],
+    obstacles: [
+      { x: 200, y: 516, w: 46, h: 44, kind: "crate" },
+      { x: 1920, y: 476, w: 46, h: 44, kind: "amphora" },
+    ],
+    hazards: [
+      { x: 680, y: 690, w: 260, h: 130, kind: "embers" },
+      { x: 1660, y: 690, w: 80, h: 130, kind: "embers" },
+    ],
+    pendulums: [],
+    checkpoints: [
+      { id: 1, x: 1000, y: 560, activated: false, pulse: 0 },
+    ],
+    goal: { x: 2440, y: 390, w: 84, h: 130, locked: true },
+    bgPots: [
+      { x: 80, y: 560, s: 1.0, c: "#b55232" },
+      { x: 1070, y: 560, s: 0.9, c: "#4ca39c" },
+      { x: 2180, y: 520, s: 1.15, c: "#c97442" },
+      { x: 2260, y: 520, s: 0.85, c: "#4ca39c" },
+    ],
+    mirrors: [
+      {
+        id: 1,
+        x: 1180,
+        y: 465,
+        baseY: 560,
+        angle: -Math.PI * 0.76,
+        length: 80,
+        beamHit: null,
+        near: false,
+      },
+    ],
+    sunTargets: [
+      {
+        id: 1,
+        x: 1470,
+        y: 288,
+        r: 32,
+        isCollector: true,
+        label: "KILN COLLECTOR",
+        lit: false,
+        charge: 0,
+        activatedOnce: false,
+      },
+    ],
+    pathwayGates: [
+      {
+        x: 1688,
+        y: 300,
+        baseY: 300,
+        w: 52,
+        h: 220,
+        open: false,
+        openProgress: 0,
+      },
+    ],
+    polarityBlocks: [
+      { id: "r5", x: 340, y: 504, w: 56, h: 56, vx: 0, vy: 0, polarity: "+", connected: false },
+      { id: "b5", x: 520, y: 504, w: 56, h: 56, vx: 0, vy: 0, polarity: "-", connected: false },
+    ],
+    polarityBridges: [
+      { x: 680, y: 548, w: 260, h: 28, active: false },
+    ],
+  };
+
   // Floating dust motes in sunbeams
   const motes = Array.from({ length: 42 }, (_, i) => ({
     x: (i * 97) % WORLD_W,
@@ -510,7 +592,9 @@
   function loadPhase(phaseNum) {
     currentPhase = phaseNum;
     const data =
-      phaseNum === 4
+      phaseNum === 5
+        ? PHASE_5
+        : phaseNum === 4
         ? PHASE_4
         : phaseNum === 3
         ? PHASE_3
@@ -534,11 +618,9 @@
     activeSpawn = { ...data.startSpawn };
     hudPhaseBadge.textContent = data.badge;
     envLabel.textContent = data.envLabel;
-    btnPhase.textContent =
-      phaseNum === 1 ? "Phase 2" : phaseNum === 2 ? "Phase 3" : phaseNum === 3 ? "Phase 4" : "Phase 1";
-    btnNextPhase.style.display = phaseNum < 4 ? "inline-block" : "none";
-    btnNextPhase.textContent =
-      phaseNum === 1 ? "Next: Phase 2 →" : phaseNum === 2 ? "Next: Phase 3 →" : "Next: Phase 4 →";
+    btnPhase.textContent = phaseNum < 5 ? `Phase ${phaseNum + 1}` : "Phase 1";
+    btnNextPhase.style.display = phaseNum < 5 ? "inline-block" : "none";
+    btnNextPhase.textContent = `Next: Phase ${phaseNum + 1} →`;
     elapsed = 0;
     respawns = 0;
     phaseComplete = false;
@@ -547,7 +629,9 @@
     respawnAtCheckpoint(true);
     updateHUD();
     showToast(
-      phaseNum === 4
+      phaseNum === 5
+        ? "Phase 5 — Connect Polarity, Align Mirror & Activate the First Kiln!"
+        : phaseNum === 4
         ? "Phase 4 — Push Red (+) & Blue (-) Blocks Together!"
         : phaseNum === 3
         ? "Phase 3 — Illuminate the First Collector to Open the Pathway"
@@ -920,13 +1004,27 @@
       }
     }
 
+    // In Phase 5, unlock the First Kiln Gate only after ALL objectives are completed
+    if (currentPhase === 5 && goal.locked) {
+      const polarityDone = polarityBridges.every((b) => b.active);
+      const collectorDone = sunTargets.every((t) => t.activatedOnce);
+      if (polarityDone && collectorDone) {
+        goal.locked = false;
+        sfxCheckpoint();
+        spawnParticles(goal.x + goal.w / 2, goal.y + 50, 34, "#ffe07d", 220, 0.9, 120);
+        showToast("All Objectives Complete! First Kiln Gate Activated!");
+      }
+    }
+
     // Goal check
     if (!goal.locked && rectsOverlap(player, goal)) {
       phaseComplete = true;
       sfxComplete();
       spawnParticles(goal.x + goal.w / 2, goal.y + 40, 42, "#ffd97d", 240, 1.1, 140);
       completeTitle.textContent =
-        currentPhase === 4
+        currentPhase === 5
+          ? "First Kiln Activated!"
+          : currentPhase === 4
           ? "Phase 4 Complete"
           : currentPhase === 3
           ? "Phase 3 Complete"
@@ -934,7 +1032,9 @@
           ? "Phase 2 Complete"
           : "Phase 1 Complete";
       completeSubtitle.textContent =
-        currentPhase === 4
+        currentPhase === 5
+          ? "Level 1 Complete! The ancient workshop kiln burns with sunlight."
+          : currentPhase === 4
           ? "Opposite polarity blocks fused into a stable bridge across the kiln."
           : currentPhase === 3
           ? "The first energy collector is lit and the inner pathway stands open."
@@ -1643,12 +1743,12 @@
   });
 
   btnPhase.addEventListener("click", () => {
-    const next = currentPhase === 4 ? 1 : currentPhase + 1;
+    const next = currentPhase === 5 ? 1 : currentPhase + 1;
     loadPhase(next);
   });
 
   btnNextPhase.addEventListener("click", () => {
-    if (currentPhase < 4) loadPhase(currentPhase + 1);
+    if (currentPhase < 5) loadPhase(currentPhase + 1);
   });
 
   btnRestart.addEventListener("click", resetLevel);
