@@ -492,6 +492,81 @@
     ],
   };
 
+  // LVL 2 Phase 1 — Multiple Mirror Mounts (Sequential 2-mirror reflection)
+  const LVL2_PHASE_1 = {
+    worldW: 2300,
+    envLabel: "Upper Sun Observatory · Twin Mirror Gallery",
+    badge: "LVL 2 · PHASE 1",
+    startSpawn: { x: 100, y: 490 },
+    platforms: [
+      { x: 0, y: 560, w: 1120, h: 260, style: "stone" },
+      // Mid-air stone bridge to exit terrace
+      { x: 1190, y: 520, w: 240, h: 40, style: "slab" },
+      { x: 1500, y: 500, w: 800, h: 320, style: "stone" },
+      // Elevated shelf for Mirror 2
+      { x: 860, y: 310, w: 200, h: 34, style: "wood" },
+      // Elevated shelf for the final Solar Target
+      { x: 1560, y: 360, w: 200, h: 34, style: "wood" },
+    ],
+    obstacles: [
+      { x: 220, y: 516, w: 46, h: 44, kind: "crate" },
+    ],
+    hazards: [
+      { x: 1120, y: 690, w: 380, h: 130, kind: "embers" },
+    ],
+    pendulums: [],
+    checkpoints: [
+      { id: 1, x: 1540, y: 500, activated: false, pulse: 0 },
+    ],
+    goal: { x: 2080, y: 370, w: 84, h: 130, locked: true },
+    bgPots: [
+      { x: 80, y: 560, s: 1.0, c: "#4ca39c" },
+      { x: 1900, y: 500, s: 1.05, c: "#c97442" },
+    ],
+    // Mirror 1 receives vertical skylight; Mirror 2 receives Mirror 1's reflected beam!
+    mirrors: [
+      {
+        id: 1,
+        x: 420,
+        y: 465,
+        baseY: 560,
+        angle: -Math.PI * 0.72,
+        length: 80,
+        hasSkylight: true,
+        beamHit: null,
+        near: false,
+      },
+      {
+        id: 2,
+        x: 960,
+        y: 230,
+        baseY: 310,
+        angle: -Math.PI * 0.25,
+        length: 80,
+        hasSkylight: false,
+        incomingDir: null,
+        beamHit: null,
+        near: false,
+      },
+    ],
+    sunTargets: [
+      {
+        id: 1,
+        x: 1660,
+        y: 308,
+        r: 30,
+        isCollector: true,
+        label: "OBSERVATORY TARGET",
+        lit: false,
+        charge: 0,
+        activatedOnce: false,
+      },
+    ],
+    pathwayGates: [],
+    polarityBlocks: [],
+    polarityBridges: [],
+  };
+
   // Floating dust motes in sunbeams
   const motes = Array.from({ length: 42 }, (_, i) => ({
     x: (i * 97) % WORLD_W,
@@ -592,7 +667,9 @@
   function loadPhase(phaseNum) {
     currentPhase = phaseNum;
     const data =
-      phaseNum === 5
+      phaseNum === 6
+        ? LVL2_PHASE_1
+        : phaseNum === 5
         ? PHASE_5
         : phaseNum === 4
         ? PHASE_4
@@ -610,7 +687,13 @@
     checkpoints = initialCheckpoints.map((c) => ({ ...c, activated: false, pulse: 0 }));
     goal = { ...data.goal };
     bgPots = data.bgPots.map((p) => ({ ...p }));
-    mirrors = data.mirrors.map((m) => ({ ...m, beamHit: null, near: false }));
+    mirrors = data.mirrors.map((m) => ({
+      ...m,
+      hasSkylight: m.hasSkylight !== false,
+      incomingDir: null,
+      beamHit: null,
+      near: false,
+    }));
     sunTargets = data.sunTargets.map((t) => ({ ...t, lit: false, charge: 0, activatedOnce: false }));
     pathwayGates = (data.pathwayGates || []).map((g) => ({ ...g }));
     polarityBlocks = (data.polarityBlocks || []).map((b) => ({ ...b, vx: 0, vy: 0, connected: false }));
@@ -618,9 +701,11 @@
     activeSpawn = { ...data.startSpawn };
     hudPhaseBadge.textContent = data.badge;
     envLabel.textContent = data.envLabel;
-    btnPhase.textContent = phaseNum < 5 ? `Phase ${phaseNum + 1}` : "Phase 1";
-    btnNextPhase.style.display = phaseNum < 5 ? "inline-block" : "none";
-    btnNextPhase.textContent = `Next: Phase ${phaseNum + 1} →`;
+    btnPhase.textContent =
+      phaseNum < 5 ? `Phase ${phaseNum + 1}` : phaseNum === 5 ? "LVL 2 P1" : "Phase 1";
+    btnNextPhase.style.display = phaseNum < 6 ? "inline-block" : "none";
+    btnNextPhase.textContent =
+      phaseNum < 5 ? `Next: Phase ${phaseNum + 1} →` : "Next: LVL 2 Phase 1 →";
     elapsed = 0;
     respawns = 0;
     phaseComplete = false;
@@ -629,7 +714,9 @@
     respawnAtCheckpoint(true);
     updateHUD();
     showToast(
-      phaseNum === 5
+      phaseNum === 6
+        ? "LVL 2 Phase 1 — Bounce Sunlight Through Both Mirrors!"
+        : phaseNum === 5
         ? "Phase 5 — Connect Polarity, Align Mirror & Activate the First Kiln!"
         : phaseNum === 4
         ? "Phase 4 — Push Red (+) & Blue (-) Blocks Together!"
@@ -913,7 +1000,7 @@
       }
     }
 
-    // Update rotatable heliostat mirrors & raycast reflected sunlight
+    // Update rotatable heliostat mirrors & sequential raycast reflection
     for (const t of sunTargets) t.lit = false;
     for (const m of mirrors) {
       const dist = Math.hypot(player.x + player.w / 2 - m.x, player.y + player.h / 2 - m.y);
@@ -922,57 +1009,82 @@
         const rotDir = (keys.rotRight ? 1 : 0) - (keys.rotLeft ? 1 : 0);
         if (rotDir !== 0) {
           m.angle += rotDir * 1.15 * dt;
-          // Clamp mirror rotation so it stays useful
-          m.angle = Math.max(-Math.PI * 0.92, Math.min(-Math.PI * 0.08, m.angle));
+          m.angle = Math.max(-Math.PI * 0.96, Math.min(Math.PI * 0.96, m.angle));
         }
       }
+      m.beamHit = null;
+      m.incomingDir = m.hasSkylight ? { x: 0, y: 1 } : null;
+    }
 
-      // Incoming sunlight ray travels straight down: (0, 1)
-      // Mirror surface normal: (cos(angle), sin(angle))
-      const nx = Math.cos(m.angle);
-      const ny = Math.sin(m.angle);
-      const dot = 0 * nx + 1 * ny;
-      const rx = 0 - 2 * dot * nx;
-      const ry = 1 - 2 * dot * ny;
-      const maxLen = 1400;
-      let hitX = m.x + rx * maxLen;
-      let hitY = m.y + ry * maxLen;
-      let hitTarget = null;
+    // Sequential passes so Mirror 1 can feed Mirror 2, which feeds the Target
+    for (let pass = 0; pass < mirrors.length; pass++) {
+      for (const m of mirrors) {
+        if (!m.incomingDir || m.beamHit) continue;
+        const ix = m.incomingDir.x;
+        const iy = m.incomingDir.y;
+        const nx = Math.cos(m.angle);
+        const ny = Math.sin(m.angle);
+        const dot = ix * nx + iy * ny;
+        const rx = ix - 2 * dot * nx;
+        const ry = iy - 2 * dot * ny;
+        const len = Math.hypot(rx, ry) || 1;
+        const drx = rx / len;
+        const dry = ry / len;
 
-      // Step raymarch for clean collision with solids & solar targets
-      const steps = 140;
-      const stepLen = maxLen / steps;
-      for (let i = 1; i <= steps; i++) {
-        const px = m.x + rx * (i * stepLen);
-        const py = m.y + ry * (i * stepLen);
-        if (px < 0 || px > activeWorldW || py < 0 || py > WORLD_H) {
-          hitX = px;
-          hitY = py;
-          break;
-        }
-        let stopped = false;
-        for (const t of sunTargets) {
-          if (Math.hypot(px - t.x, py - t.y) <= t.r + 4) {
+        const maxLen = 1500;
+        let hitX = m.x + drx * maxLen;
+        let hitY = m.y + dry * maxLen;
+        let hitTarget = null;
+        let hitMirror = null;
+
+        const steps = 160;
+        const stepLen = maxLen / steps;
+        for (let i = 2; i <= steps; i++) {
+          const px = m.x + drx * (i * stepLen);
+          const py = m.y + dry * (i * stepLen);
+          if (px < 0 || px > activeWorldW || py < 0 || py > WORLD_H) {
             hitX = px;
             hitY = py;
-            hitTarget = t;
-            t.lit = true;
-            stopped = true;
             break;
           }
-        }
-        if (stopped) break;
-        for (const s of solids) {
-          if (px >= s.x && px <= s.x + s.w && py >= s.y && py <= s.y + s.h) {
-            hitX = px;
-            hitY = py;
-            stopped = true;
-            break;
+          let stopped = false;
+          // Check other mirrors
+          for (const other of mirrors) {
+            if (other.id !== m.id && Math.hypot(px - other.x, py - other.y) <= other.length * 0.52) {
+              hitX = other.x;
+              hitY = other.y;
+              hitMirror = other;
+              other.incomingDir = { x: drx, y: dry };
+              stopped = true;
+              break;
+            }
           }
+          if (stopped) break;
+          // Check solar targets
+          for (const t of sunTargets) {
+            if (Math.hypot(px - t.x, py - t.y) <= t.r + 4) {
+              hitX = px;
+              hitY = py;
+              hitTarget = t;
+              t.lit = true;
+              stopped = true;
+              break;
+            }
+          }
+          if (stopped) break;
+          // Check solid geometry
+          for (const s of solids) {
+            if (px >= s.x && px <= s.x + s.w && py >= s.y && py <= s.y + s.h) {
+              hitX = px;
+              hitY = py;
+              stopped = true;
+              break;
+            }
+          }
+          if (stopped) break;
         }
-        if (stopped) break;
+        m.beamHit = { x: hitX, y: hitY, hitTarget, hitMirror };
       }
-      m.beamHit = { x: hitX, y: hitY, hitTarget };
     }
 
     // Charge solar targets / collectors & unlock goal gate or pathway gate
@@ -984,8 +1096,13 @@
           sfxCheckpoint();
           spawnParticles(t.x, t.y, 32, "#ffe07d", 220, 0.8, 120);
           if (t.isCollector) {
-            for (const g of pathwayGates) g.open = true;
-            showToast("First Collector Activated! Pathway Unlocked!");
+            if (pathwayGates.length > 0) {
+              for (const g of pathwayGates) g.open = true;
+              showToast("First Collector Activated! Pathway Unlocked!");
+            } else {
+              goal.locked = false;
+              showToast("Observatory Target Lit! Exit Gate Unlocked!");
+            }
           } else {
             goal.locked = false;
             showToast("Target Aligned! Heliostat Gate Unlocked!");
@@ -1022,7 +1139,9 @@
       sfxComplete();
       spawnParticles(goal.x + goal.w / 2, goal.y + 40, 42, "#ffd97d", 240, 1.1, 140);
       completeTitle.textContent =
-        currentPhase === 5
+        currentPhase === 6
+          ? "LVL 2 Phase 1 Complete!"
+          : currentPhase === 5
           ? "First Kiln Activated!"
           : currentPhase === 4
           ? "Phase 4 Complete"
@@ -1032,7 +1151,9 @@
           ? "Phase 2 Complete"
           : "Phase 1 Complete";
       completeSubtitle.textContent =
-        currentPhase === 5
+        currentPhase === 6
+          ? "Sunlight bounced sequentially through both mirrors to power the observatory."
+          : currentPhase === 5
           ? "Level 1 Complete! The ancient workshop kiln burns with sunlight."
           : currentPhase === 4
           ? "Opposite polarity blocks fused into a stable bridge across the kiln."
@@ -1339,28 +1460,30 @@
 
   function drawMirrorsAndTargets() {
     for (const m of mirrors) {
-      // Incoming sunlight shaft from ceiling skylight
+      // Incoming sunlight shaft from ceiling skylight (only for primary mirrors)
       ctx.save();
-      ctx.strokeStyle = "rgba(255, 226, 130, 0.35)";
-      ctx.lineWidth = 22;
-      ctx.beginPath();
-      ctx.moveTo(m.x, 0);
-      ctx.lineTo(m.x, m.y);
-      ctx.stroke();
+      if (m.hasSkylight) {
+        ctx.strokeStyle = "rgba(255, 226, 130, 0.35)";
+        ctx.lineWidth = 22;
+        ctx.beginPath();
+        ctx.moveTo(m.x, 0);
+        ctx.lineTo(m.x, m.y);
+        ctx.stroke();
 
-      ctx.strokeStyle = "rgba(255, 245, 195, 0.9)";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(m.x, 0);
-      ctx.lineTo(m.x, m.y);
-      ctx.stroke();
+        ctx.strokeStyle = "rgba(255, 245, 195, 0.9)";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(m.x, 0);
+        ctx.lineTo(m.x, m.y);
+        ctx.stroke();
+      }
 
       // Reflected beam
       if (m.beamHit) {
-        ctx.strokeStyle = m.beamHit.hitTarget
+        ctx.strokeStyle = m.beamHit.hitTarget || m.beamHit.hitMirror
           ? "rgba(255, 232, 120, 0.65)"
           : "rgba(255, 215, 110, 0.38)";
-        ctx.lineWidth = m.beamHit.hitTarget ? 20 : 14;
+        ctx.lineWidth = m.beamHit.hitTarget || m.beamHit.hitMirror ? 20 : 14;
         ctx.beginPath();
         ctx.moveTo(m.x, m.y);
         ctx.lineTo(m.beamHit.x, m.beamHit.y);
@@ -1743,12 +1866,12 @@
   });
 
   btnPhase.addEventListener("click", () => {
-    const next = currentPhase === 5 ? 1 : currentPhase + 1;
+    const next = currentPhase === 6 ? 1 : currentPhase + 1;
     loadPhase(next);
   });
 
   btnNextPhase.addEventListener("click", () => {
-    if (currentPhase < 5) loadPhase(currentPhase + 1);
+    if (currentPhase < 6) loadPhase(currentPhase + 1);
   });
 
   btnRestart.addEventListener("click", resetLevel);
