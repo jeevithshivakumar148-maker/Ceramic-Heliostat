@@ -737,6 +737,51 @@
     polarityBridges: [],
   };
 
+  // LVL 2 Phase 4 — Stable Bridge Formation (Two wider gaps, 2 pairs of + and - blocks)
+  const LVL2_PHASE_4 = {
+    worldW: 2950,
+    envLabel: "Upper Sun Observatory · Twin Polarity Chasm",
+    badge: "LVL 2 · PHASE 4",
+    startSpawn: { x: 100, y: 490 },
+    platforms: [
+      { x: 0, y: 560, w: 690, h: 260, style: "stone" },
+      // Wide Gap 1 (690..1050) bridged by connecting Pair 1
+      { x: 1050, y: 560, w: 720, h: 260, style: "stone" },
+      // Wide Gap 2 (1770..2130) bridged by connecting Pair 2
+      { x: 2130, y: 520, w: 820, h: 300, style: "stone" },
+    ],
+    obstacles: [
+      { x: 210, y: 516, w: 46, h: 44, kind: "crate" },
+    ],
+    hazards: [
+      { x: 690, y: 690, w: 360, h: 130, kind: "embers" },
+      { x: 1770, y: 690, w: 360, h: 130, kind: "embers" },
+    ],
+    pendulums: [],
+    checkpoints: [
+      { id: 1, x: 1120, y: 560, activated: false, pulse: 0 },
+    ],
+    goal: { x: 2740, y: 390, w: 84, h: 130, locked: false },
+    bgPots: [
+      { x: 80, y: 560, s: 1.0, c: "#b55232" },
+      { x: 1410, y: 560, s: 0.9, c: "#4ca39c" },
+      { x: 2560, y: 520, s: 1.1, c: "#c97442" },
+    ],
+    mirrors: [],
+    sunTargets: [],
+    pathwayGates: [],
+    polarityBlocks: [
+      { id: "p1r", pairId: 1, x: 340, y: 504, w: 56, h: 56, vx: 0, vy: 0, polarity: "+", connected: false },
+      { id: "p1b", pairId: 1, x: 540, y: 504, w: 56, h: 56, vx: 0, vy: 0, polarity: "-", connected: false },
+      { id: "p2r", pairId: 2, x: 1320, y: 504, w: 56, h: 56, vx: 0, vy: 0, polarity: "+", connected: false },
+      { id: "p2b", pairId: 2, x: 1580, y: 504, w: 56, h: 56, vx: 0, vy: 0, polarity: "-", connected: false },
+    ],
+    polarityBridges: [
+      { pairId: 1, x: 690, y: 548, w: 360, h: 28, active: false },
+      { pairId: 2, x: 1770, y: 528, w: 360, h: 28, active: false },
+    ],
+  };
+
   // Floating dust motes in sunbeams
   const motes = Array.from({ length: 42 }, (_, i) => ({
     x: (i * 97) % WORLD_W,
@@ -837,7 +882,11 @@
   function loadPhase(phaseNum) {
     currentPhase = phaseNum;
     const data =
-      phaseNum === 7
+      phaseNum === 9
+        ? LVL2_PHASE_4
+        : phaseNum === 8
+        ? LVL2_PHASE_3
+        : phaseNum === 7
         ? LVL2_PHASE_2
         : phaseNum === 6
           ? LVL2_PHASE_1
@@ -880,14 +929,22 @@
           ? "LVL 2 P1"
           : phaseNum === 6
             ? "LVL 2 P2"
-            : "Phase 1";
-    btnNextPhase.style.display = phaseNum < 7 ? "inline-block" : "none";
+            : phaseNum === 7
+              ? "LVL 2 P3"
+              : phaseNum === 8
+                ? "LVL 2 P4"
+                : "Phase 1";
+    btnNextPhase.style.display = phaseNum < 9 ? "inline-block" : "none";
     btnNextPhase.textContent =
       phaseNum < 5
         ? `Next: Phase ${phaseNum + 1} →`
         : phaseNum === 5
           ? "Next: LVL 2 Phase 1 →"
-          : "Next: LVL 2 Phase 2 →";
+          : phaseNum === 6
+            ? "Next: LVL 2 Phase 2 →"
+            : phaseNum === 7
+              ? "Next: LVL 2 Phase 3 →"
+              : "Next: LVL 2 Phase 4 →";
     elapsed = 0;
     respawns = 0;
     phaseComplete = false;
@@ -896,7 +953,11 @@
     respawnAtCheckpoint(true);
     updateHUD();
     showToast(
-      phaseNum === 7
+      phaseNum === 9
+        ? "LVL 2 Phase 4 — Connect Both Pairs of Polarity Blocks to Bridge the Chasm!"
+        : phaseNum === 8
+        ? "LVL 2 Phase 3 — Activate Both Twin Collectors!"
+        : phaseNum === 7
         ? "LVL 2 Phase 2 — Route Sunlight Over the Stone Pillars!"
         : phaseNum === 6
           ? "LVL 2 Phase 1 — Bounce Sunlight Through Both Mirrors!"
@@ -1092,7 +1153,9 @@
               b.x = midX - b.w;
               a.x = midX;
             }
-            for (const br of polarityBridges) br.active = true;
+            for (const br of polarityBridges) {
+              if (!br.pairId || br.pairId === a.pairId) br.active = true;
+            }
             sfxCheckpoint();
             spawnParticles(midX, Math.min(cyA, cyB), 26, "#a8e6ff", 190, 0.75, 110);
             showToast("Polarity Connected! Stable Platform Formed!");
@@ -1323,7 +1386,11 @@
       sfxComplete();
       spawnParticles(goal.x + goal.w / 2, goal.y + 40, 42, "#ffd97d", 240, 1.1, 140);
       completeTitle.textContent =
-        currentPhase === 7
+        currentPhase === 9
+          ? "LVL 2 Phase 4 Complete!"
+          : currentPhase === 8
+          ? "LVL 2 Phase 3 Complete!"
+          : currentPhase === 7
           ? "LVL 2 Phase 2 Complete!"
           : currentPhase === 6
             ? "LVL 2 Phase 1 Complete!"
@@ -1337,7 +1404,11 @@
                     ? "Phase 2 Complete"
                     : "Phase 1 Complete";
       completeSubtitle.textContent =
-        currentPhase === 7
+        currentPhase === 9
+          ? "Both wide chasms were bridged by opposite polarity pairs."
+          : currentPhase === 8
+          ? "Both twin collectors are lit and humming with solar power."
+          : currentPhase === 7
           ? "You routed the sunbeam around the stone pillars to unlock the gate."
           : currentPhase === 6
             ? "Sunlight bounced sequentially through both mirrors to power the observatory."
@@ -2054,12 +2125,12 @@
   });
 
   btnPhase.addEventListener("click", () => {
-    const next = currentPhase === 7 ? 1 : currentPhase + 1;
+    const next = currentPhase === 9 ? 1 : currentPhase + 1;
     loadPhase(next);
   });
 
   btnNextPhase.addEventListener("click", () => {
-    if (currentPhase < 7) loadPhase(currentPhase + 1);
+    if (currentPhase < 9) loadPhase(currentPhase + 1);
   });
 
   btnRestart.addEventListener("click", resetLevel);
