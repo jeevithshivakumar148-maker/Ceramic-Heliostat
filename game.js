@@ -936,6 +936,68 @@
     polarityBridges: [],
   };
 
+  // LVL 3 Phase 2 — Moving Collector Target (Track a gliding solar collector)
+  const LVL3_PHASE_2 = {
+    worldW: 2250,
+    envLabel: "Solar Zenith Courtyard · Moving Collector Track",
+    badge: "LVL 3 · PHASE 2",
+    dynamicSun: false,
+    startSpawn: { x: 110, y: 490 },
+    platforms: [
+      { x: 0, y: 560, w: 1220, h: 260, style: "stone" },
+      { x: 1290, y: 520, w: 220, h: 40, style: "slab" },
+      { x: 1570, y: 500, w: 680, h: 320, style: "stone" },
+    ],
+    obstacles: [
+      { x: 240, y: 516, w: 46, h: 44, kind: "crate" },
+    ],
+    hazards: [
+      { x: 1220, y: 690, w: 350, h: 130, kind: "embers" },
+    ],
+    pendulums: [],
+    checkpoints: [
+      { id: 1, x: 1620, y: 500, activated: false, pulse: 0 },
+    ],
+    goal: { x: 2040, y: 370, w: 84, h: 130, locked: true },
+    bgPots: [
+      { x: 80, y: 560, s: 1.0, c: "#b55232" },
+      { x: 1140, y: 560, s: 0.9, c: "#4ca39c" },
+      { x: 1920, y: 500, s: 1.1, c: "#c97442" },
+    ],
+    mirrors: [
+      {
+        id: 1,
+        x: 520,
+        y: 465,
+        baseY: 560,
+        angle: -Math.PI * 0.72,
+        length: 84,
+        hasSkylight: true,
+        beamHit: null,
+        near: false,
+      },
+    ],
+    sunTargets: [
+      {
+        id: 1,
+        x: 980,
+        y: 260,
+        baseY: 260,
+        moveAmpY: 105,
+        moveSpeed: 0.95,
+        r: 32,
+        isCollector: true,
+        label: "MOVING COLLECTOR",
+        lit: false,
+        charge: 0,
+        activatedOnce: false,
+      },
+    ],
+    pathwayGates: [],
+    polarityBlocks: [],
+    polarityBridges: [],
+  };
+
   // Floating dust motes in sunbeams
   const motes = Array.from({ length: 42 }, (_, i) => ({
     x: (i * 97) % WORLD_W,
@@ -1036,7 +1098,9 @@
   function loadPhase(phaseNum) {
     currentPhase = phaseNum;
     const data =
-      phaseNum === 11
+      phaseNum === 12
+        ? LVL3_PHASE_2
+        : phaseNum === 11
         ? LVL3_PHASE_1
         : phaseNum === 10
         ? LVL2_PHASE_5
@@ -1097,8 +1161,10 @@
                   ? "LVL 2 P5"
                   : phaseNum === 10
                     ? "LVL 3 P1"
-                    : "Phase 1";
-    btnNextPhase.style.display = phaseNum < 11 ? "inline-block" : "none";
+                    : phaseNum === 11
+                      ? "LVL 3 P2"
+                      : "Phase 1";
+    btnNextPhase.style.display = phaseNum < 12 ? "inline-block" : "none";
     btnNextPhase.textContent =
       phaseNum < 5
         ? `Next: Phase ${phaseNum + 1} →`
@@ -1112,7 +1178,9 @@
                 ? "Next: LVL 2 Phase 4 →"
                 : phaseNum === 9
                   ? "Next: LVL 2 Phase 5 →"
-                  : "Next: LVL 3 Phase 1 →";
+                  : phaseNum === 10
+                    ? "Next: LVL 3 Phase 1 →"
+                    : "Next: LVL 3 Phase 2 →";
     elapsed = 0;
     respawns = 0;
     phaseComplete = false;
@@ -1121,7 +1189,9 @@
     respawnAtCheckpoint(true);
     updateHUD();
     showToast(
-      phaseNum === 11
+      phaseNum === 12
+        ? "LVL 3 Phase 2 — Track the Moving Collector with the Mirror!"
+        : phaseNum === 11
         ? "LVL 3 Phase 1 — Track the Moving Sun (Morning → Midday → Evening)!"
         : phaseNum === 10
         ? "LVL 2 Phase 5 — Activate Both Collectors & Complete the Bridge!"
@@ -1419,6 +1489,16 @@
       }
     }
 
+    // Update moving solar collectors
+    for (const t of sunTargets) {
+      if (t.moveAmpY) {
+        t.y = t.baseY + Math.sin(elapsed * t.moveSpeed) * t.moveAmpY;
+      }
+      if (t.moveAmpX) {
+        t.x = t.baseX + Math.sin(elapsed * t.moveSpeed) * t.moveAmpX;
+      }
+    }
+
     // Update dynamic sun direction for Level 3 (Morning -> Midday -> Evening)
     if (dynamicSunActive) {
       const cycle = Math.sin(elapsed * 0.28); // -1 to +1
@@ -1575,7 +1655,9 @@
       sfxComplete();
       spawnParticles(goal.x + goal.w / 2, goal.y + 40, 42, "#ffd97d", 240, 1.1, 140);
       completeTitle.textContent =
-        currentPhase === 11
+        currentPhase === 12
+          ? "LVL 3 Phase 2 Complete!"
+          : currentPhase === 11
           ? "LVL 3 Phase 1 Complete!"
           : currentPhase === 10
           ? "The Mirror Gate Unlocked!"
@@ -1597,7 +1679,9 @@
                     ? "Phase 2 Complete"
                     : "Phase 1 Complete";
       completeSubtitle.textContent =
-        currentPhase === 11
+        currentPhase === 12
+          ? "You tracked the moving collector and unlocked the gate."
+          : currentPhase === 11
           ? "You tracked the shifting sun from morning to evening."
           : currentPhase === 10
           ? "Level 2 Complete! Both collectors and the polarity bridge opened the Mirror Gate."
@@ -2011,6 +2095,15 @@
     }
 
     for (const t of sunTargets) {
+      // Draw vertical guide rail for moving collectors
+      if (t.moveAmpY) {
+        ctx.strokeStyle = "rgba(180, 145, 105, 0.5)";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(t.x, t.baseY - t.moveAmpY);
+        ctx.lineTo(t.x, t.baseY + t.moveAmpY);
+        ctx.stroke();
+      }
       // Target mount
       ctx.fillStyle = "#6c523c";
       ctx.fillRect(t.x - 8, t.y + t.r, 16, 22);
@@ -2331,12 +2424,12 @@
   });
 
   btnPhase.addEventListener("click", () => {
-    const next = currentPhase === 11 ? 1 : currentPhase + 1;
+    const next = currentPhase === 12 ? 1 : currentPhase + 1;
     loadPhase(next);
   });
 
   btnNextPhase.addEventListener("click", () => {
-    if (currentPhase < 11) loadPhase(currentPhase + 1);
+    if (currentPhase < 12) loadPhase(currentPhase + 1);
   });
 
   btnRestart.addEventListener("click", resetLevel);
