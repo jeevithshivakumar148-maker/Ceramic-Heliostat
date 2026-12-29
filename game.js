@@ -173,6 +173,8 @@
   let pathwayGates = [];
   let polarityBlocks = [];
   let polarityBridges = [];
+  let dynamicSunActive = false;
+  let sunDir = { x: 0, y: 1, label: "MIDDAY" };
   let activeWorldW = WORLD_W;
 
   const PHASE_1 = {
@@ -874,6 +876,66 @@
     ],
   };
 
+  // LVL 3 Phase 1 — Changing Sun Positions (Morning -> Midday -> Evening)
+  const LVL3_PHASE_1 = {
+    worldW: 2150,
+    envLabel: "Solar Zenith Courtyard · Changing Sun",
+    badge: "LVL 3 · PHASE 1",
+    dynamicSun: true,
+    startSpawn: { x: 110, y: 490 },
+    platforms: [
+      { x: 0, y: 560, w: 1200, h: 260, style: "stone" },
+      { x: 860, y: 310, w: 220, h: 34, style: "wood" },
+      { x: 1270, y: 520, w: 220, h: 40, style: "slab" },
+      { x: 1550, y: 500, w: 600, h: 320, style: "stone" },
+    ],
+    obstacles: [
+      { x: 240, y: 516, w: 46, h: 44, kind: "crate" },
+    ],
+    hazards: [
+      { x: 1200, y: 690, w: 350, h: 130, kind: "embers" },
+    ],
+    pendulums: [],
+    checkpoints: [
+      { id: 1, x: 1600, y: 500, activated: false, pulse: 0 },
+    ],
+    goal: { x: 1960, y: 370, w: 84, h: 130, locked: true },
+    bgPots: [
+      { x: 80, y: 560, s: 1.0, c: "#b55232" },
+      { x: 1120, y: 560, s: 0.9, c: "#4ca39c" },
+      { x: 1840, y: 500, s: 1.1, c: "#c97442" },
+    ],
+    mirrors: [
+      {
+        id: 1,
+        x: 520,
+        y: 465,
+        baseY: 560,
+        angle: -Math.PI * 0.7,
+        length: 84,
+        hasSkylight: true,
+        beamHit: null,
+        near: false,
+      },
+    ],
+    sunTargets: [
+      {
+        id: 1,
+        x: 970,
+        y: 258,
+        r: 32,
+        isCollector: true,
+        label: "ZENITH COLLECTOR",
+        lit: false,
+        charge: 0,
+        activatedOnce: false,
+      },
+    ],
+    pathwayGates: [],
+    polarityBlocks: [],
+    polarityBridges: [],
+  };
+
   // Floating dust motes in sunbeams
   const motes = Array.from({ length: 42 }, (_, i) => ({
     x: (i * 97) % WORLD_W,
@@ -974,7 +1036,9 @@
   function loadPhase(phaseNum) {
     currentPhase = phaseNum;
     const data =
-      phaseNum === 10
+      phaseNum === 11
+        ? LVL3_PHASE_1
+        : phaseNum === 10
         ? LVL2_PHASE_5
         : phaseNum === 9
         ? LVL2_PHASE_4
@@ -1013,6 +1077,8 @@
     pathwayGates = (data.pathwayGates || []).map((g) => ({ ...g }));
     polarityBlocks = (data.polarityBlocks || []).map((b) => ({ ...b, vx: 0, vy: 0, connected: false }));
     polarityBridges = (data.polarityBridges || []).map((b) => ({ ...b, active: false }));
+    dynamicSunActive = Boolean(data.dynamicSun);
+    sunDir = { x: 0, y: 1, label: "MIDDAY" };
     activeSpawn = { ...data.startSpawn };
     hudPhaseBadge.textContent = data.badge;
     envLabel.textContent = data.envLabel;
@@ -1029,8 +1095,10 @@
                 ? "LVL 2 P4"
                 : phaseNum === 9
                   ? "LVL 2 P5"
-                  : "Phase 1";
-    btnNextPhase.style.display = phaseNum < 10 ? "inline-block" : "none";
+                  : phaseNum === 10
+                    ? "LVL 3 P1"
+                    : "Phase 1";
+    btnNextPhase.style.display = phaseNum < 11 ? "inline-block" : "none";
     btnNextPhase.textContent =
       phaseNum < 5
         ? `Next: Phase ${phaseNum + 1} →`
@@ -1042,7 +1110,9 @@
               ? "Next: LVL 2 Phase 3 →"
               : phaseNum === 8
                 ? "Next: LVL 2 Phase 4 →"
-                : "Next: LVL 2 Phase 5 →";
+                : phaseNum === 9
+                  ? "Next: LVL 2 Phase 5 →"
+                  : "Next: LVL 3 Phase 1 →";
     elapsed = 0;
     respawns = 0;
     phaseComplete = false;
@@ -1051,7 +1121,9 @@
     respawnAtCheckpoint(true);
     updateHUD();
     showToast(
-      phaseNum === 10
+      phaseNum === 11
+        ? "LVL 3 Phase 1 — Track the Moving Sun (Morning → Midday → Evening)!"
+        : phaseNum === 10
         ? "LVL 2 Phase 5 — Activate Both Collectors & Complete the Bridge!"
         : phaseNum === 9
         ? "LVL 2 Phase 4 — Connect Both Pairs of Polarity Blocks to Bridge the Chasm!"
@@ -1347,6 +1419,19 @@
       }
     }
 
+    // Update dynamic sun direction for Level 3 (Morning -> Midday -> Evening)
+    if (dynamicSunActive) {
+      const cycle = Math.sin(elapsed * 0.28); // -1 to +1
+      const tilt = cycle * 0.55; // radians from vertical
+      sunDir = {
+        x: Math.sin(tilt),
+        y: Math.cos(tilt),
+        label: cycle < -0.35 ? "MORNING" : cycle > 0.35 ? "EVENING" : "MIDDAY",
+      };
+    } else {
+      sunDir = { x: 0, y: 1, label: "MIDDAY" };
+    }
+
     // Update rotatable heliostat mirrors & sequential raycast reflection
     for (const t of sunTargets) t.lit = false;
     for (const m of mirrors) {
@@ -1360,7 +1445,7 @@
         }
       }
       m.beamHit = null;
-      m.incomingDir = m.hasSkylight ? { x: 0, y: 1 } : null;
+      m.incomingDir = m.hasSkylight ? { x: sunDir.x, y: sunDir.y } : null;
     }
 
     // Sequential passes so Mirror 1 can feed Mirror 2, which feeds the Target
@@ -1490,7 +1575,9 @@
       sfxComplete();
       spawnParticles(goal.x + goal.w / 2, goal.y + 40, 42, "#ffd97d", 240, 1.1, 140);
       completeTitle.textContent =
-        currentPhase === 10
+        currentPhase === 11
+          ? "LVL 3 Phase 1 Complete!"
+          : currentPhase === 10
           ? "The Mirror Gate Unlocked!"
           : currentPhase === 9
           ? "LVL 2 Phase 4 Complete!"
@@ -1510,7 +1597,9 @@
                     ? "Phase 2 Complete"
                     : "Phase 1 Complete";
       completeSubtitle.textContent =
-        currentPhase === 10
+        currentPhase === 11
+          ? "You tracked the shifting sun from morning to evening."
+          : currentPhase === 10
           ? "Level 2 Complete! Both collectors and the polarity bridge opened the Mirror Gate."
           : currentPhase === 9
           ? "Both wide chasms were bridged by opposite polarity pairs."
@@ -1827,22 +1916,31 @@
 
   function drawMirrorsAndTargets() {
     for (const m of mirrors) {
-      // Incoming sunlight shaft from ceiling skylight (only for primary mirrors)
+      // Incoming sunlight shaft from ceiling skylight (follows sunDir in Level 3)
       ctx.save();
       if (m.hasSkylight) {
+        const sx = m.x - sunDir.x * 580;
+        const sy = m.y - sunDir.y * 580;
         ctx.strokeStyle = "rgba(255, 226, 130, 0.35)";
         ctx.lineWidth = 22;
         ctx.beginPath();
-        ctx.moveTo(m.x, 0);
+        ctx.moveTo(sx, sy);
         ctx.lineTo(m.x, m.y);
         ctx.stroke();
 
         ctx.strokeStyle = "rgba(255, 245, 195, 0.9)";
         ctx.lineWidth = 6;
         ctx.beginPath();
-        ctx.moveTo(m.x, 0);
+        ctx.moveTo(sx, sy);
         ctx.lineTo(m.x, m.y);
         ctx.stroke();
+
+        if (dynamicSunActive) {
+          ctx.fillStyle = "#ffe9a3";
+          ctx.font = "bold 12px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`SUN: ${sunDir.label}`, m.x - sunDir.x * 160, m.y - sunDir.y * 160 - 12);
+        }
       }
 
       // Reflected beam
@@ -2233,12 +2331,12 @@
   });
 
   btnPhase.addEventListener("click", () => {
-    const next = currentPhase === 10 ? 1 : currentPhase + 1;
+    const next = currentPhase === 11 ? 1 : currentPhase + 1;
     loadPhase(next);
   });
 
   btnNextPhase.addEventListener("click", () => {
-    if (currentPhase < 10) loadPhase(currentPhase + 1);
+    if (currentPhase < 11) loadPhase(currentPhase + 1);
   });
 
   btnRestart.addEventListener("click", resetLevel);
